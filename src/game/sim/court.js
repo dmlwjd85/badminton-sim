@@ -11,7 +11,7 @@ import { getStat } from '../stats.js';
 import { getPortraitUrl } from '../ui.js';
 import { fontStack } from '../utils.js';
 import { simTeamInfo } from '../constants.js';
-import { readFacing } from './coverage.js';
+import { readFacing, COVER_HOME_DEPTH } from './coverage.js';
 
 export const COURT_L = 13.4;
 export const COURT_W = 6.1;
@@ -155,7 +155,7 @@ export class LiveCourt {
       keep.add(p.id);
       const cur = this.players.get(p.id);
       if (cur) { cur.p = p; cur.side = side; return; }
-      const x = depthX(side, n > 1 ? (i === 0 ? 4.4 : 2.2) : 3.3);
+      const x = depthX(side, n > 1 ? (i === 0 ? 4.8 : 2.4) : COVER_HOME_DEPTH);
       const y = n > 1 ? (i === 0 ? 0.35 : 0.65) : 0.5;
       this.players.set(p.id, { p, side, x, y, tx: x, ty: y, img: loadImg(getPortraitUrl(p)), swing: 0 });
     };

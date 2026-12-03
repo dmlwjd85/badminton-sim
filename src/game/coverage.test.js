@@ -24,10 +24,10 @@ test('옛 serve(dis) 값을 백핸드로 읽어 와요. 새 값이 있으면 그
   assert.equal(getStat({ pac: 70 }, 'bh'), 55);
 });
 
-test('단식 95점 선수가 홈에 서면 한쪽 단식 코트를 98% 이상 덮어요', () => {
+test('단식 95점 선수가 홈에 서면 자기 코트를 약 92% 덮어요. 일부러 다 덮지는 않아요', () => {
   const r = coverageRadii(95, 95);
   const ratio = singlesHalfCoverageRatio(r, 'A', 'R', 160);
-  assert.ok(ratio >= 0.98, `cover ${ratio}`);
+  assert.ok(ratio >= 0.91 && ratio <= 0.935, `cover ${ratio}`);
 });
 
 test('점수가 낮으면 커버율이 줄고, 95보다 높으면 조금 더 넓어요', () => {
@@ -44,6 +44,7 @@ test('백핸드 쪽 반지름이 포핸드 쪽보다 짧고, 뒤가 앞보다 �
   const r = coverageRadii(95, 95);
   assert.ok(r.bh < r.fh, `bh ${r.bh} fh ${r.fh}`);
   assert.ok(r.back < r.front, `back ${r.back} front ${r.front}`);
+  assert.equal(+((r.back / r.front).toFixed(5)), 0.5);
   // 같은 거리: 포핸드 옆은 들어가고, 더 짧은 백핸드 바깥점은 안 들어가요
   const midD = (r.bh + r.fh) / 2;
   const fhY = homeY + midD / 6.1; // COURT_W
@@ -88,18 +89,16 @@ test('커버 경로가 닫힌 도형이고, 4명 색이 모두 달라요', () =>
   assert.deepEqual([COVER_COLORS.A[0], COVER_COLORS.A[1], COVER_COLORS.B[0], COVER_COLORS.B[1]], cols);
 });
 
-test('네트에서 자르면 상대 코트 점은 커버에 들어가지 않아요. 자기 코트 98%는 유지돼요', () => {
+test('네트에서 자르면 상대 코트 점은 커버에 들어가지 않아요', () => {
   const r = coverageRadii(95, 95);
-  const pastNet = 0.5 + 0.4 / COURT_L; // 네트 너머 0.4m (예전엔 타원 안)
+  const pastNet = 0.5 + 0.03 / COURT_L; // 네트 너머 아주 조금 (타원 안, 코트 밖)
   assert.equal(isOnOwnSide('A', pastNet), false);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, pastNet, 0.5, { clipAtNet: false }), true);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, pastNet, 0.5), false);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, 0.5, 0.5), true); // 네트 선은 포함
-  const ratio = singlesHalfCoverageRatio(r, 'A', 'R', 160);
-  assert.ok(ratio >= 0.98, `clipped own-half cover ${ratio}`);
   // B팀도 자기 반쪽만
   const bx = depthX('B', COVER_HOME_DEPTH);
-  const pastNetB = 0.5 - 0.4 / COURT_L;
+  const pastNetB = 0.5 - 0.03 / COURT_L;
   assert.equal(pointInCoverage(bx, 0.5, 'B', 'R', r, pastNetB, 0.5, { clipAtNet: false }), true);
   assert.equal(pointInCoverage(bx, 0.5, 'B', 'R', r, pastNetB, 0.5), false);
 });
@@ -149,7 +148,7 @@ test('코트 두 점으로 바라보는 각도를 구해요', () => {
   assert.ok(Math.abs(Math.abs(mid) - Math.PI / 2) < 1e-9);
 });
 
-test('복식 옆줄·뒷줄 밖으로는 나가지 않아요. 자기 단식 코트 98%는 유지돼요', () => {
+test('복식 옆줄·뒷줄 밖으로는 나가지 않아요', () => {
   const r = coverageRadii(95, 95);
   const noClip = { clipAtNet: false };
   // 복식 옆줄 밖
@@ -160,11 +159,10 @@ test('복식 옆줄·뒷줄 밖으로는 나가지 않아요. 자기 단식 코�
   assert.equal(isOnOwnCourt('A', 0.5, 0), true);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02, noClip), true);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02), false);
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, -0.02, 0.5, noClip), true);
+  // 뒤 반지름이 끝선까지라, 끝선 밖 점은 자르기 없이도 타원 밖이에요.
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, -0.02, 0.5, noClip), false);
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, -0.02, 0.5), false);
   // 돌려도 코트 밖은 잘려요
   const face = Math.PI / 2;
   assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02, { facing: face }), false);
-  const ratio = singlesHalfCoverageRatio(r, 'A', 'R', 160);
-  assert.ok(ratio >= 0.98, `own singles half still ${ratio}`);
 });

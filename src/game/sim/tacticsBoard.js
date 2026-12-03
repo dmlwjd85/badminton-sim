@@ -11,7 +11,7 @@ import { fontStack } from '../utils.js';
 import { getStat } from '../stats.js';
 import {
   coverageRadii, coveragePathPoints, coverageColorFor,
-  COVER_ALPHA, colorWithAlpha,
+  COVER_ALPHA, COVER_HOME_DEPTH, colorWithAlpha,
   readFacing, facingFromCourtPoints,
   LONG_PRESS_MS, gestureAfterMove, isDoubleTap, lerpAngle, readStepFacing,
 } from './coverage.js';
@@ -22,10 +22,10 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 /** 처음 배치: [네트에서 m, 폭 y] — 앞 두 개가 우리 팀(A), 뒤 두 개가 상대(B) */
 export const FORMATIONS = {
-  attack: { label: '복식: 앞뒤 (공격)', A: [[4.5, 0.55], [1.9, 0.5]], B: [[3.8, 0.27], [3.8, 0.73]], shuttle: [5.6, 0.5, 'B'] },
-  defense: { label: '복식: 나란히 (수비)', A: [[3.8, 0.27], [3.8, 0.73]], B: [[4.5, 0.5], [1.9, 0.5]], shuttle: [5.6, 0.5, 'A'] },
-  serve: { label: '복식: 서브·리시브', A: [[2.3, 0.72], [4.2, 0.5]], B: [[2.4, 0.28], [4.3, 0.5]], shuttle: [2.3, 0.72, 'A'] },
-  singles: { label: '단식: 홈 포지션', A: [[3.3, 0.5]], B: [[3.3, 0.5]], shuttle: [6.2, 0.5, 'B'] },
+  attack: { label: '복식: 앞뒤 (공격)', A: [[4.9, 0.55], [2.1, 0.5]], B: [[4.25, 0.27], [4.25, 0.73]], shuttle: [5.6, 0.5, 'B'] },
+  defense: { label: '복식: 나란히 (수비)', A: [[4.25, 0.27], [4.25, 0.73]], B: [[4.9, 0.5], [2.1, 0.5]], shuttle: [5.6, 0.5, 'A'] },
+  serve: { label: '복식: 서브·리시브', A: [[2.5, 0.72], [4.6, 0.5]], B: [[2.6, 0.28], [4.7, 0.5]], shuttle: [2.5, 0.72, 'A'] },
+  singles: { label: '단식: 홈 포지션', A: [[COVER_HOME_DEPTH, 0.5]], B: [[COVER_HOME_DEPTH, 0.5]], shuttle: [6.2, 0.5, 'B'] },
 };
 
 class TacticsScene extends LiveCourt {
@@ -221,7 +221,7 @@ function placeFormation(key) {
   ['A', 'B'].forEach((side) => {
     const list = [...scene.players.values()].filter((pl) => pl.side === side);
     list.forEach((pl, i) => {
-      const [d, y] = f[side][i] || [3.3, 0.5];
+      const [d, y] = f[side][i] || [COVER_HOME_DEPTH, 0.5];
       // B쪽은 마주 보니 좌우가 반대
       pl.x = pl.tx = depthX(side, d); pl.y = pl.ty = side === 'A' ? y : 1 - y;
       delete pl.facing;

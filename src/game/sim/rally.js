@@ -9,6 +9,7 @@
  */
 
 import { getStat } from '../stats.js';
+import { COVER_HOME_DEPTH } from './coverage.js';
 
 export const COURT_W = 6.1;
 export const SINGLES_IN = 0.46 / COURT_W;
@@ -307,7 +308,7 @@ export function simulateRally(opts) {
       }
     } else if (inc) {
       // 단식: 치고 나면 홈으로
-      place(hitter, 3.3, 0.5);
+      place(hitter, COVER_HOME_DEPTH, 0.5);
       if (rng() < 0.08) notes.push('home');
     }
     // 받는 팀에서 가장 가까운 사람
