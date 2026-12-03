@@ -44,6 +44,7 @@ test('백핸드 쪽 반지름이 포핸드 쪽보다 짧고, 뒤가 앞보다 �
   const r = coverageRadii(95, 95);
   assert.ok(r.bh < r.fh, `bh ${r.bh} fh ${r.fh}`);
   assert.ok(r.back < r.front, `back ${r.back} front ${r.front}`);
+  assert.equal(+((r.back / r.front).toFixed(5)), 0.5);
   // 같은 거리: 포핸드 옆은 들어가고, 더 짧은 백핸드 바깥점은 안 들어가요
   const midD = (r.bh + r.fh) / 2;
   const fhY = homeY + midD / 6.1; // COURT_W
