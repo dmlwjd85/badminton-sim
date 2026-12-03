@@ -86,7 +86,7 @@ test('결정적 순간 확률은 능력치를 따라가요: 높으면 자주, �
   assert.ok(hlChance('smashBomb', [mk('x', 45)], e) < HL_RULES.smashBomb.base * 0.4);
 });
 
-test('실수 이름표: 서브 실수는 서브 폴트, 서브 능력치가 낮을수록 잘 나와요', async () => {
+test('실수 이름표: 서브 실수는 서브 폴트, 드롭·위치·평정심이 낮을수록 잘 나와요', async () => {
   const { rallyHighlights, hlChance } = await import('./sim/rally.js');
   const a = mk('a1'); const b = mk('b1');
   const r = { shots: [{ hitter: a, side: 'A', type: 'serveShort', q: 0.3, d: 0.15, y: 0.7, err: 'net', winner: false, notes: [] }], winner: 'B', reason: 'error' };

@@ -3,9 +3,23 @@ import { featureOn } from '../config/features.js';
 import { STAT_NAMES, POS_WEIGHTS, STAT_BASE, STAT_KEYS, ENHANCE_LEVELS, SHOP_ITEMS } from './constants.js';
 import { shuffleInPlace } from './utils.js';
 
+/**
+ * 백핸드 능력치: 새 값(bh·backhand)이 있으면 그걸 쓰고, 없으면 예전에 저장한 서브(dis) 값을 읽어 와요.
+ * 서버에 있는 옛 값을 지거나 일괄로 고쳐 쓰지는 않아요.
+ */
+export const STAT_ALIASES = {
+  bh: ['bh', 'backhand', 'dis'],
+  backhand: ['bh', 'backhand', 'dis'],
+  dis: ['bh', 'backhand', 'dis'],
+};
+
 export const getStat = (p, key) => {
-const n = Number(p?.[key]);
-return Number.isFinite(n) && n > 0 ? Math.min(99, n) : STAT_BASE;
+  const keys = STAT_ALIASES[key] || [key];
+  for (const k of keys) {
+    const n = Number(p?.[k]);
+    if (Number.isFinite(n) && n > 0) return Math.min(99, n);
+  }
+  return STAT_BASE;
 };
 
 export const getBonusStats = (p) => {

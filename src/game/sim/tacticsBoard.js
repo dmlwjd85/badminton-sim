@@ -8,6 +8,11 @@ import { getSimLineup, simSlotName } from './roster.js';
 import { getTactic, setTactic, TACTIC_OPTIONS } from './tactics.js';
 import { simSlotTeam } from './roster.js';
 import { fontStack } from '../utils.js';
+import { getStat } from '../stats.js';
+import {
+  coverageRadii, coveragePathPoints, coverageColorFor,
+  COVER_ALPHA, colorWithAlpha,
+} from './coverage.js';
 
 const STORE = 'sbd_tac_board_v2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -38,7 +43,47 @@ class TacticsScene extends LiveCourt {
     all.forEach((a) => this.drawArrow(ctx, a));
   }
 
+  /** 선수 아래: 반투명 커버 범위. 겹치는 곳은 색이 쌓여 더 진해져요. */
+  drawUnderPlayers(ctx) {
+    const bySide = { A: [], B: [] };
+    this.players.forEach((pl) => { if (bySide[pl.side]) bySide[pl.side].push(pl); });
+    ctx.save();
+    if (this.rect) {
+      const P = (x, y) => this.toScreen(x, y);
+      ctx.beginPath();
+      [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([x, y], i) => {
+        const [sx, sy] = P(x, y);
+        if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.clip();
+    }
+    ['A', 'B'].forEach((side) => {
+      bySide[side].forEach((pl, i) => {
+        const foot = getStat(pl.p, 'pac');
+        const bh = getStat(pl.p, 'dis');
+        const radii = coverageRadii(foot, bh);
+        const color = coverageColorFor(side, i);
+        const pts = coveragePathPoints(pl.x, pl.y, side, pl.p && pl.p.hand, radii);
+        if (!pts.length) return;
+        ctx.beginPath();
+        pts.forEach((pt, k) => {
+          const [sx, sy] = this.toScreen(pt.x, pt.y);
+          if (k) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+        });
+        ctx.closePath();
+        ctx.fillStyle = colorWithAlpha(color, COVER_ALPHA);
+        ctx.fill();
+        ctx.strokeStyle = colorWithAlpha(color, 0.78);
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+      });
+    });
+    ctx.restore();
+  }
+
   drawArrow(ctx, a) {
+
     const [x1, y1] = this.toScreen(a.x1, a.y1);
     const [x2, y2] = this.toScreen(a.x2, a.y2);
     const pass = a.type === 'pass';
@@ -347,3 +392,35 @@ export function bindTacticsBoard() {
   c.addEventListener('pointercancel', up);
   window.addEventListener('resize', () => { if (!document.getElementById('tabTactics')?.classList.contains('hidden')) { scene.resize(); redraw(); } });
 }
+
+/**
+ * 검수용: 이름 없는 가상 선수로 전술판을 채워요. 운영 데이터·파이어베이스는 건드리지 않아요.
+ * playersA/B: { id, name, hand, pac, dis } 배열
+ */
+export function qaFillTactics({ formation = 'singles', playersA = [], playersB = [], orientation } = {}) {
+  if (orientation) setSimOrientation(orientation);
+  curFormation = formation;
+  scene.players = new Map();
+  const add = (raw, side, i) => {
+    const id = raw.id || `${side}${i + 1}`;
+    const p = {
+      id,
+      name: raw.name || id,
+      hand: raw.hand || 'R',
+      pac: raw.pac ?? 95,
+      dis: raw.dis ?? raw.bh ?? raw.backhand,
+      bh: raw.bh,
+      backhand: raw.backhand,
+    };
+    const pl = { p, side, x: 0.25, y: 0.5, tx: 0.25, ty: 0.5, img: null, swing: 0, num: i + 1 };
+    scene.players.set(id, pl);
+  };
+  (playersA || []).forEach((raw, i) => add(raw, 'A', i));
+  (playersB || []).forEach((raw, i) => add(raw, 'B', i));
+  scene.setKits('A', 'B');
+  scene.showNames = true;
+  placeFormation(formation);
+  if (!scene.rect) scene.resize();
+  redraw();
+}
+if (typeof window !== 'undefined') window.__qaFillTactics = qaFillTactics;

@@ -949,3 +949,10 @@ body, #root {
   .manga-cutin.is-out { transition: none; }
 }
 
+
+/* 전술판: 휴대폰에서도 버튼 44px, 커버 범위 범례 */
+#tabTactics .seg button { min-height: 44px; min-width: 44px; }
+#tabTactics .tac-step { min-width: 44px; min-height: 44px; }
+.tac-cover-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; font-size: 11px; color: #cbd5e1; }
+.tac-cover-legend span { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+.tac-cover-swatch { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); flex-shrink: 0; }

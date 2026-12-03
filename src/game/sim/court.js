@@ -298,6 +298,7 @@ export class LiveCourt {
     });
     const r = clamp(this.pxPerM * 0.34, 10, 17);
     const list = [...this.players.values()].sort((a, b) => this.toScreen(a.x, a.y)[1] - this.toScreen(b.x, b.y)[1]);
+    if (typeof this.drawUnderPlayers === 'function') this.drawUnderPlayers(ctx);
     list.forEach((pl) => this.drawPlayer(ctx, pl, r));
     this.drawShuttle(ctx, now);
     if (this.fx) {

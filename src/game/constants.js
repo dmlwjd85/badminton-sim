@@ -20,7 +20,7 @@ return String(name).replace(/[^가-힣a-zA-Z0-9]/g, '');
 export const GENDER_MAP = {};
 
 export const POS_KR = { 'Front': '전위 (네트)', 'Rear': '후위 (공격)', 'All': '올라운더', 'Single': '단식 전문', '미정': '포지션 미정' };
-export const STAT_NAMES = { pac:'풋워크 (FTW)', sho:'스매시 (SMA)', pas:'클리어 (CLR)', dri:'드롭·헤어핀 (DRP)', def:'수비 리시브 (DEF)', phy:'체력 (STA)', ref:'반응 속도 (REF)', int:'네트 플레이 (NET)', pst:'위치 선정 (POS)', dis:'서브 (SRV)', cmp:'평정심 (CMP)', wrk:'드라이브 (DRV)' };
+export const STAT_NAMES = { pac:'풋워크 (FTW)', sho:'스매시 (SMA)', pas:'클리어 (CLR)', dri:'드롭·헤어핀 (DRP)', def:'수비 리시브 (DEF)', phy:'체력 (STA)', ref:'반응 속도 (REF)', int:'네트 플레이 (NET)', pst:'위치 선정 (POS)', dis:'백핸드 (BH)', cmp:'평정심 (CMP)', wrk:'드라이브 (DRV)' };
 
 export const POS_WEIGHTS = {
 'Front': { core: ['int', 'ref', 'wrk', 'pst'], sub: ['dri', 'dis'], coreW: 0.70, subW: 0.25, etcW: 0.05 },
@@ -46,7 +46,7 @@ export const STAT_DESC = {
 'ref': '⚡ 반응 속도 (Reflex)\n\n눈앞으로 빠르게 날아오는 셔틀에 라켓을 갖다 대는 순간 반응입니다.\n전위에서 드라이브를 막을 때 특히 중요해요.',
 'int': '🕸️ 네트 플레이 (Net)\n\n네트 앞에서 셔틀을 가로채 꽂거나(킬) 살짝 넘기는 능력입니다.\n복식 전위 선수의 핵심이에요.',
 'pst': '🎯 위치 선정 (Positioning)\n\n치고 나서 다음 셔틀이 올 곳으로 미리 가 있는 눈치입니다.\n단식은 코트 가운데(홈), 복식은 앞뒤·나란히 자리를 지켜요.',
-'dis': '🏸 서브 (Serve)\n\n허리 아래(1.15m 아래)에서 쳐서 대각선 서비스 코트로 넣는 능력입니다.\n짧고 낮게, 또는 높고 길게 골라 넣어요.',
+'dis': '🏸 백핸드 (Backhand)\n\n라켓 든 손의 반대쪽으로 온 셔틀을 받아 치는 능력입니다.\n포핸드보다 조금 짧고, 특히 뒤쪽 구석이 어려워요. 예전에 저장한 서브 능력치는 백핸드로 읽어 와요.',
 'cmp': '🧘 평정심 (Composure)\n\n점수가 비슷하거나 긴 랠리일 때도 실수하지 않고 침착하게 치는 마음의 힘입니다.',
 'wrk': '🚄 드라이브 (Drive)\n\n네트 높이로 낮고 빠르게 직선으로 치는 기술입니다.\n상대가 셔틀을 위로 올리게 만들어 공격권을 가져와요.'
 };

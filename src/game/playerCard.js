@@ -124,7 +124,7 @@ const stats = [
 { id: 'pac', label: '풋워크' }, { id: 'sho', label: '스매시' }, { id: 'pas', label: '클리어' },
 { id: 'dri', label: '드롭' }, { id: 'def', label: '수비' }, { id: 'phy', label: '체력' },
 { id: 'ref', label: '반응' }, { id: 'int', label: '네트' }, { id: 'pst', label: '위치' },
-{ id: 'dis', label: '서브' }, { id: 'cmp', label: '평정심' }, { id: 'wrk', label: '드라이브' }
+{ id: 'dis', label: '백핸드' }, { id: 'cmp', label: '평정심' }, { id: 'wrk', label: '드라이브' }
 ];
 
 /** FM처럼 숫자 크기에 따라 색 (낮음 빨강 → 보통 노랑 → 좋음 초록 → 뛰어남 하늘 → 최상 금색) */
@@ -160,7 +160,7 @@ editBtn.className = editBtn.className.replace(/bg-\S+ border-\S+/, window.statEd
 
 /** 카드 아래 FUT식 대표 능력치 6개 */
 const faceKeys = p.pos === 'Front'
-? [['int', 'NET'], ['ref', 'REF'], ['wrk', 'DRV'], ['dri', 'DRP'], ['dis', 'SRV'], ['pac', 'FTW']]
+? [['int', 'NET'], ['ref', 'REF'], ['wrk', 'DRV'], ['dri', 'DRP'], ['dis', 'BH'], ['pac', 'FTW']]
 : [['sho', 'SMA'], ['pas', 'CLR'], ['dri', 'DRP'], ['int', 'NET'], ['def', 'DEF'], ['pac', 'FTW']];
 const faceEl = document.getElementById('detailFaceStats');
 if (faceEl) faceEl.innerHTML = faceKeys.map(([k, ab]) => `<span><b>${Math.min(99, getStat(p, k) + (bonus.flat[k] || 0))}</b>${ab}</span>`).join('');
@@ -295,7 +295,7 @@ const ctx = canvas.getContext('2d');
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 ctx.clearRect(0, 0, cssW, cssW);
 const keys = ['pac', 'sho', 'pas', 'dri', 'def', 'phy', 'ref', 'int', 'pst', 'dis', 'cmp', 'wrk'];
-const labels = { pac: '풋워크', sho: '스매시', pas: '클리어', dri: '드롭', def: '수비', phy: '체력', ref: '반응', int: '네트', pst: '위치', dis: '서브', cmp: '평정심', wrk: '드라이브' };
+const labels = { pac: '풋워크', sho: '스매시', pas: '클리어', dri: '드롭', def: '수비', phy: '체력', ref: '반응', int: '네트', pst: '위치', dis: '백핸드', cmp: '평정심', wrk: '드라이브' };
 const cx = cssW / 2; const cy = cssW / 2; const R = cssW * 0.33;
 const ang = (i) => (Math.PI * 2 / 12) * i - Math.PI / 2;
 const MIN = 30; const MAX = 99;
