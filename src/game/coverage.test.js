@@ -4,7 +4,10 @@ import { getStat } from './stats.js';
 import {
   coverageRadii, pointInCoverage, singlesHalfCoverageRatio,
   coveragePathPoints, coverageColorFor, COVER_COLORS,
-  COVER_HOME_DEPTH, depthX, SINGLES_IN,
+  COVER_HOME_DEPTH, depthX, SINGLES_IN, COURT_L,
+  defaultFacing, readFacing, readStepFacing, isOnOwnSide,
+  LONG_PRESS_MS, MOVE_SLOP_PX, gestureAfterMove, isDoubleTap,
+  facingFromCourtPoints, lerpAngle,
 } from './sim/coverage.js';
 
 const homeX = depthX('A', COVER_HOME_DEPTH);
@@ -45,13 +48,14 @@ test('백핸드 쪽 반지름이 포핸드 쪽보다 짧고, 뒤가 앞보다 �
   const midD = (r.bh + r.fh) / 2;
   const fhY = homeY + midD / 6.1; // COURT_W
   const bhY = homeY - midD / 6.1;
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, fhY), true);
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, bhY), false);
+  const noClip = { clipAtNet: false };
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, fhY, noClip), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, bhY, noClip), false);
   const midDepth = (r.back + r.front) / 2;
-  const frontX = homeX + midDepth / 13.4; // toward net for A
+  const frontX = homeX + midDepth / 13.4; // toward net for A (기하만 볼 때는 네트 너머도 허용)
   const backX = homeX - midDepth / 13.4;
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, frontX, homeY), true);
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, backX, homeY), false);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, frontX, homeY, noClip), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, backX, homeY, noClip), false);
 });
 
 test('백핸드만 낮으면 백핸드 쪽만 줄고, 풋워크가 같으면 포핸드 쪽은 유지돼요', () => {
@@ -82,4 +86,61 @@ test('커버 경로가 닫힌 도형이고, 4명 색이 모두 달라요', () =>
   ];
   assert.equal(new Set(cols).size, 4);
   assert.deepEqual([COVER_COLORS.A[0], COVER_COLORS.A[1], COVER_COLORS.B[0], COVER_COLORS.B[1]], cols);
+});
+
+test('네트에서 자르면 상대 코트 점은 커버에 들어가지 않아요. 자기 코트 98%는 유지돼요', () => {
+  const r = coverageRadii(95, 95);
+  const pastNet = 0.5 + 0.4 / COURT_L; // 네트 너머 0.4m (예전엔 타원 안)
+  assert.equal(isOnOwnSide('A', pastNet), false);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, pastNet, 0.5, { clipAtNet: false }), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, pastNet, 0.5), false);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, 0.5, 0.5), true); // 네트 선은 포함
+  const ratio = singlesHalfCoverageRatio(r, 'A', 'R', 160);
+  assert.ok(ratio >= 0.98, `clipped own-half cover ${ratio}`);
+  // B팀도 자기 반쪽만
+  const bx = depthX('B', COVER_HOME_DEPTH);
+  const pastNetB = 0.5 - 0.4 / COURT_L;
+  assert.equal(pointInCoverage(bx, 0.5, 'B', 'R', r, pastNetB, 0.5, { clipAtNet: false }), true);
+  assert.equal(pointInCoverage(bx, 0.5, 'B', 'R', r, pastNetB, 0.5), false);
+});
+
+test('방향을 돌리면 타원의 앞·포핸드 쪽도 같이 돌아가요', () => {
+  const r = coverageRadii(95, 95);
+  // 오른쪽으로 90도(+y): 앞은 위쪽 y, 네트 쪽은 옆이 됨
+  const face = Math.PI / 2;
+  const mid = (r.back + r.front) / 2;
+  const frontY = homeY + mid / 6.1;
+  const backY = homeY - mid / 6.1;
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, frontY, { facing: face }), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, backY, { facing: face }), false);
+});
+
+test('저장된 방향이 없으면 네트 쪽, 있으면 그 값을 써요 (옛 장면과 호환)', () => {
+  assert.equal(defaultFacing('A'), 0);
+  assert.equal(defaultFacing('B'), Math.PI);
+  assert.equal(readFacing({ side: 'A' }), 0);
+  assert.equal(readFacing({ side: 'B' }), Math.PI);
+  assert.equal(readFacing({ side: 'A', facing: 1.2 }), 1.2);
+  assert.equal(readStepFacing({ x: 0.2, y: 0.5 }, 'A'), 0);
+  assert.equal(readStepFacing({ x: 0.2, y: 0.5, facing: 0.7 }, 'A'), 0.7);
+  assert.equal(readFacing({ side: 'A', facing: 0 }), 0);
+});
+
+test('길게 누르기 0.5초·움직임 허용치, 두 번 누르기 판별', () => {
+  assert.equal(LONG_PRESS_MS, 500);
+  assert.equal(gestureAfterMove(200, 4), 'pending');
+  assert.equal(gestureAfterMove(200, MOVE_SLOP_PX + 1), 'move');
+  assert.equal(gestureAfterMove(500, 4), 'rotate');
+  assert.equal(gestureAfterMove(600, MOVE_SLOP_PX + 1), 'move');
+  const a = { id: 'a1', t: 1000, px: 10, py: 10 };
+  assert.equal(isDoubleTap(a, { id: 'a1', t: 1250, px: 12, py: 11 }), true);
+  assert.equal(isDoubleTap(a, { id: 'a1', t: 1500, px: 12, py: 11 }), false);
+  assert.equal(isDoubleTap(a, { id: 'b1', t: 1100, px: 10, py: 10 }), false);
+});
+
+test('코트 두 점으로 바라보는 각도를 구해요', () => {
+  assert.ok(Math.abs(facingFromCourtPoints(0.25, 0.5, 0.5, 0.5) - 0) < 1e-9);
+  assert.ok(Math.abs(facingFromCourtPoints(0.75, 0.5, 0.5, 0.5) - Math.PI) < 1e-9);
+  const mid = lerpAngle(0, Math.PI, 0.5);
+  assert.ok(Math.abs(Math.abs(mid) - Math.PI / 2) < 1e-9);
 });

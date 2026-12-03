@@ -33,9 +33,11 @@
     const scene = params.get('scene') || 'singles95';
     const orient = params.get('orient') || 'portrait';
     const titles = {
-      singles95: '단식 · 풋워크·백핸드 95점',
+      singles95: '단식 · 95점, 범위는 네트에서 잘려요',
       doublesOverlap: '복식 나란히 · 네 명의 범위가 겹쳐요',
       singlesLow: '단식 · 풋워크·백핸드 50점 (빈 곳이 보여요)',
+      rotateMode: '길게 눌러 회전 모드',
+      doublesTurned: '복식 · 네 명이 서로 다른 방향을 봐요',
     };
     document.getElementById('qaTitle').textContent = titles[scene] || scene;
     const A95 = [{ id: 'a1', name: '우리1', hand: 'R', pac: 95, dis: 95 }];
@@ -50,10 +52,21 @@
       { id: 'b1', name: '상대1', hand: 'R', pac: 76, dis: 74 },
       { id: 'b2', name: '상대2', hand: 'R', pac: 68, dis: 60 },
     ];
+    const A95r = [{ id: 'a1', name: '우리1', hand: 'R', pac: 95, dis: 95 }];
+    const doublesTurnedA = [
+      { id: 'a1', name: '우리1', hand: 'R', pac: 80, dis: 78, facing: 0.6 },
+      { id: 'a2', name: '우리2', hand: 'L', pac: 72, dis: 70, facing: -0.9 },
+    ];
+    const doublesTurnedB = [
+      { id: 'b1', name: '상대1', hand: 'R', pac: 76, dis: 74, facing: Math.PI + 0.5 },
+      { id: 'b2', name: '상대2', hand: 'R', pac: 68, dis: 60, facing: Math.PI - 0.8 },
+    ];
     const spec = {
       singles95: { formation: 'singles', playersA: A95, playersB: B95 },
       doublesOverlap: { formation: 'defense', playersA: doublesA, playersB: doublesB },
       singlesLow: { formation: 'singles', playersA: A50, playersB: B50 },
+      rotateMode: { formation: 'singles', playersA: A95r, playersB: B95, rotatingId: 'a1' },
+      doublesTurned: { formation: 'defense', playersA: doublesTurnedA, playersB: doublesTurnedB },
     }[scene] || { formation: 'singles', playersA: A95, playersB: B95 };
     qaFillTactics({ ...spec, orientation: orient });
     // 복식은 살짝 가운데로 모아 겹침이 잘 보이게

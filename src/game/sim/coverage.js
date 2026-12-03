@@ -56,16 +56,36 @@ export function coverageRadii(footwork, backhand) {
   return { front, back, fh, bh: bhs };
 }
 
+/** 기본 방향: 네트를 바라봄. 코트 각도 0은 +x(B쪽 끝선), π는 -x. */
+export function defaultFacing(side) { return side === 'A' ? 0 : Math.PI; }
+
+/** 저장된 방향이 없으면 네트 쪽. 옛 장면 데이터에도 안전하게 읽어요. */
+export function readFacing(pl) {
+  const n = Number(pl?.facing);
+  return Number.isFinite(n) ? n : defaultFacing(pl?.side);
+}
+
+/** 네트(x=0.5)를 기준으로 자기 코트인지. 네트 선 위는 자기 코트로 봐요. */
+export function isOnOwnSide(side, x) {
+  return side === 'A' ? x <= 0.5 : x >= 0.5;
+}
+
 /**
  * 코트 좌표(0~1)에서 한 점이 그 선수의 커버 안에 있는지.
- * side A는 네트가 +x, B는 네트가 -x. 오른손잡이 포핸드는 네트를 볼 때 오른쪽.
+ * facing(라디안, 0=+x)이 있으면 그 앞쪽이 타원의 긴 쪽이에요. 없으면 네트 쪽.
+ * clipAtNet 기본값은 켜짐: 상대 코트로는 넘어가지 않아요. 옆줄·뒷줄 밖은 잘리지 않아요.
  */
-export function pointInCoverage(playerX, playerY, side, hand, radii, px, py) {
-  const towardNet = side === 'A' ? 1 : -1;
-  const rightDir = side === 'A' ? 1 : -1;
-  const handDir = hand === 'L' ? -rightDir : rightDir;
-  const forward = ((px - playerX) * COURT_L) * towardNet;
-  const towardFh = ((py - playerY) * COURT_W) * handDir;
+export function pointInCoverage(playerX, playerY, side, hand, radii, px, py, opts = {}) {
+  const clipAtNet = opts.clipAtNet !== false;
+  if (clipAtNet && !isOnOwnSide(side, px)) return false;
+  const th = Number.isFinite(Number(opts.facing)) ? Number(opts.facing) : defaultFacing(side);
+  const dxM = (px - playerX) * COURT_L;
+  const dyM = (py - playerY) * COURT_W;
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  const forward = dxM * c + dyM * s;
+  const right = -dxM * s + dyM * c;
+  const towardFh = hand === 'L' ? -right : right;
   const rx = forward >= 0 ? radii.front : radii.back;
   const ry = towardFh >= 0 ? radii.fh : radii.bh;
   if (rx <= 0 || ry <= 0) return false;
@@ -98,26 +118,67 @@ export function singlesHalfCoverageRatio(radii, side = 'A', hand = 'R', samples 
  * 타원 둘레 점(코트 좌표). 전술판에 그릴 때 써요.
  * t=0 은 네트 쪽, 시계 방향으로 포핸드 쪽.
  */
-export function coveragePathPoints(playerX, playerY, side, hand, radii, steps = 72) {
-  const towardNet = side === 'A' ? 1 : -1;
-  const rightDir = side === 'A' ? 1 : -1;
-  const handDir = hand === 'L' ? -rightDir : rightDir;
+export function coveragePathPoints(playerX, playerY, side, hand, radii, steps = 72, opts = {}) {
+  const th = Number.isFinite(Number(opts.facing)) ? Number(opts.facing) : defaultFacing(side);
+  const cf = Math.cos(th);
+  const sf = Math.sin(th);
+  const hs = hand === 'L' ? -1 : 1;
   const pts = [];
   for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * Math.PI * 2;
-    const c = Math.cos(t);
-    const s = Math.sin(t);
+    const a = (i / steps) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
     const rx = c >= 0 ? radii.front : radii.back;
     const ry = s >= 0 ? radii.fh : radii.bh;
     const e = 2 / COVER_EXPONENT;
-    const dxM = rx * Math.sign(c) * Math.pow(Math.abs(c), e) * towardNet;
-    const dyM = ry * Math.sign(s) * Math.pow(Math.abs(s), e) * handDir;
+    const fwd = rx * Math.sign(c) * Math.pow(Math.abs(c), e);
+    const lat = ry * Math.sign(s) * Math.pow(Math.abs(s), e) * hs;
+    // 앞 방향(facing) + 오른쪽(포핸드) 축으로 돌려요
+    const dxM = fwd * cf - lat * sf;
+    const dyM = fwd * sf + lat * cf;
     pts.push({
       x: playerX + dxM / COURT_L,
       y: playerY + dyM / COURT_W,
     });
   }
   return pts;
+}
+
+/** 전술판 길게 누르기·두 번 누르기 상수 (전문 앱 관례: 0.5초, 약간의 움직임 허용) */
+export const LONG_PRESS_MS = 500;
+export const MOVE_SLOP_PX = 12;
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_PX = 28;
+
+/** 누른 뒤 움직임과 시간에 따라 이동/회전/대기 */
+export function gestureAfterMove(elapsedMs, distPx) {
+  if (distPx > MOVE_SLOP_PX) return 'move';
+  if (elapsedMs >= LONG_PRESS_MS) return 'rotate';
+  return 'pending';
+}
+
+/** 같은 선수를 짧게 두 번 눌렀는지 (실수로 돌렸을 때 네트 쪽으로 되돌림) */
+export function isDoubleTap(prev, now) {
+  if (!prev || !now || prev.id !== now.id) return false;
+  return (now.t - prev.t) <= DOUBLE_TAP_MS && Math.hypot((now.px - prev.px), (now.py - prev.py)) <= DOUBLE_TAP_PX;
+}
+
+/** 선수에서 목표 점까지, 미터 기준 코트 각도 */
+export function facingFromCourtPoints(fromX, fromY, toX, toY) {
+  return Math.atan2((toY - fromY) * COURT_W, (toX - fromX) * COURT_L);
+}
+
+export function lerpAngle(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+/** 장면 저장값에서 방향 읽기. 없으면 네트 쪽. */
+export function readStepFacing(pos, side) {
+  const n = Number(pos?.facing);
+  return Number.isFinite(n) ? n : defaultFacing(side);
 }
 
 /** 한 선수(전술판 말)의 색. 같은 팀 두 명은 서로 다른 색. */
