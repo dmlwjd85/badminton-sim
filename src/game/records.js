@@ -114,7 +114,7 @@ view.innerHTML = `<div class="text-center text-slate-500 py-10 flex flex-col ite
 
 const myOvr = getOVR(myP); const tgOvr = getOVR(tgP);
 const myBonus = getBonusStats(myP).flat; const tgBonus = getBonusStats(tgP).flat;
-const stats = [ { id: 'pac', label: '풋워크 (FTW)' }, { id: 'sho', label: '스매시 (SMA)' }, { id: 'pas', label: '클리어 (CLR)' }, { id: 'dri', label: '드롭·헤어핀 (DRP)' }, { id: 'def', label: '수비 (DEF)' }, { id: 'phy', label: '체력 (STA)' }, { id: 'ref', label: '반응 속도 (REF)' }, { id: 'int', label: '네트 (NET)' }, { id: 'pst', label: '위치 선정 (POS)' }, { id: 'dis', label: '서브 (SRV)' }, { id: 'cmp', label: '평정심 (CMP)' }, { id: 'wrk', label: '드라이브 (DRV)' } ];
+const stats = [ { id: 'pac', label: '풋워크 (FTW)' }, { id: 'sho', label: '스매시 (SMA)' }, { id: 'pas', label: '클리어 (CLR)' }, { id: 'dri', label: '드롭·헤어핀 (DRP)' }, { id: 'def', label: '수비 (DEF)' }, { id: 'phy', label: '체력 (STA)' }, { id: 'ref', label: '반응 속도 (REF)' }, { id: 'int', label: '네트 (NET)' }, { id: 'pst', label: '위치 선정 (POS)' }, { id: 'dis', label: '백핸드 (BH)' }, { id: 'cmp', label: '평정심 (CMP)' }, { id: 'wrk', label: '드라이브 (DRV)' } ];
 
 let statRows = '';
 stats.forEach(s => {

@@ -8,14 +8,16 @@
  * 복식 진형: 'fb'(앞뒤, 공격) / 'ss'(나란히, 수비). 셔틀을 아래로 치면 앞뒤, 위로 올리면 나란히.
  */
 
+import { getStat } from '../stats.js';
+
 export const COURT_W = 6.1;
 export const SINGLES_IN = 0.46 / COURT_W;
 
 /** 샷 종류. up: 위로 올림(상대가 공격), down: 아래로 침(우리가 공격) */
 export const SHOTS = {
-  serveShort: { name: '짧은 서브', dir: 'flat', depth: [2.05, 2.5], arc: 0.35, speed: 7, stat: ['dis'], err: 0.045 },
-  serveLong: { name: '높은 서브', dir: 'up', depth: [6.15, 6.55], arc: 5.5, speed: 11, stat: ['dis'], err: 0.03 },
-  flick: { name: '플릭 서브', dir: 'up', depth: [5.35, 5.85], arc: 2.4, speed: 12, stat: ['dis'], err: 0.06 },
+  serveShort: { name: '짧은 서브', dir: 'flat', depth: [2.05, 2.5], arc: 0.35, speed: 7, stat: ['dri', 'pst'], err: 0.045 },
+  serveLong: { name: '높은 서브', dir: 'up', depth: [6.15, 6.55], arc: 5.5, speed: 11, stat: ['dri', 'pst'], err: 0.03 },
+  flick: { name: '플릭 서브', dir: 'up', depth: [5.35, 5.85], arc: 2.4, speed: 12, stat: ['dri', 'pst'], err: 0.06 },
   clear: { name: '클리어', dir: 'up', depth: [5.7, 6.5], arc: 5, speed: 13, stat: ['pas'], err: 0.04 },
   lift: { name: '로브', dir: 'up', depth: [5.3, 6.4], arc: 4.3, speed: 11, stat: ['pas', 'def'], err: 0.03 },
   smash: { name: '스매시', dir: 'down', depth: [2.8, 5.2], arc: 0, speed: 26, decel: 2.2, fz: 2.9, tz: 0.4, stat: ['sho'], err: 0.08 },
@@ -228,7 +230,10 @@ export function simulateRally(opts) {
     if (opts.pressure) errP *= 1 + opts.pressure * (1.2 - eff(hitter, 'cmp') / 100);
     if (doubles && ((myD > 4.2 && hitter.pos === 'Front') || (myD < 2.4 && hitter.pos === 'Rear'))) errP *= 1.25;
     const stroke = inc ? (inc.bh ? 'bh' : 'fh') : 'fh';
-    if (inc && inc.bh) errP *= myD > 4.2 ? 1.35 : 1.1;
+    if (inc && inc.bh) {
+      const bhScale = clamp(1 + (60 - eff(hitter, 'dis')) / 220, 0.82, 1.22);
+      errP *= (myD > 4.2 ? 1.35 : 1.1) * bhScale;
+    }
     // 3) 어디로?
     const target = tac.target || 'middle';
     const recvTeam = st.players[oppSide];
@@ -252,7 +257,11 @@ export function simulateRally(opts) {
     if (type === 'serveShort') ty = clamp(ty, 0.08, 0.92);
 
     let q = clamp(0.3 + (skill - 60) / 100 + rng() * 0.35 - (inc ? inc.q : 0) * 0.2, 0.02, 1);
-    if (inc && inc.bh && myD > 4.2) q = Math.max(0.02, q - 0.15); // 뒤쪽 백핸드는 짧게 날아가요
+    // 뒤쪽 백핸드는 짧게 날아가요. 백핸드 능력치가 높으면 그 불리함이 조금 줄어요.
+    if (inc && inc.bh && myD > 4.2) {
+      const bhScale = clamp(1 + (60 - eff(hitter, 'dis')) / 180, 0.7, 1.3);
+      q = Math.max(0.02, q - 0.15 * bhScale);
+    }
     // 짧게 올린 로브는 상대가 스매시하기 좋아요
     if ((type === 'lift' || type === 'clear') && q < 0.3) td = Math.min(td, 4.6 + q * 3);
 
@@ -317,7 +326,11 @@ export function simulateRally(opts) {
         : type === 'drive' ? (eff(recv, 'ref') + eff(recv, 'wrk')) / 2 : eff(recv, 'pac');
     let reach = base - q * 0.15 - Math.max(0, D - 1.6) * 0.035 * (1.25 - eff(recv, 'pac') / 99) + (rs - 60) / 240 + (eff(recv, 'pst') - 60) / 600;
     if (D < 1.1 && eff(recv, 'pst') >= 70 && rng() < 0.2) notes.push('positioning');
-    if (recvStroke === 'bh' && td > 4.2) reach -= 0.03;
+    if (recvStroke === 'bh') {
+      // 백핸드로 받을 때: 능력치 60이면 예전과 같고, 높으면 조금 더 잘 받아 내요.
+      reach += (eff(recv, 'dis') - 60) / 700;
+      if (td > 4.2) reach -= 0.03;
+    }
     // 나란히 선 두 사람 가운데: 서로 미루다 놓침
     if (doubles && form[oppSide] === 'ss' && Math.abs(ty - 0.5) < 0.07 && inc) {
       reach -= 0.07;
@@ -397,8 +410,8 @@ const SMASHY = new Set(['smash', 'kill']);
  * 능력치 평균 65면 base 그대로, 80이면 약 1.9배, 50이면 약 0.45배
  */
 export const HL_RULES = {
-  ace: { keys: ['dis', 'cmp'], base: 0.3 },
-  flickAmbush: { keys: ['dis', 'cmp'], base: 0.45 },
+  ace: { keys: ['dri', 'pst', 'cmp'], base: 0.3 },
+  flickAmbush: { keys: ['dri', 'pst', 'cmp'], base: 0.45 },
   combo: { keys: ['sho', 'int'], base: 0.9 },
   netKill: { keys: ['int', 'ref'], base: 0.35 },
   smashBomb: { keys: ['sho'], base: 0.3 },
@@ -414,11 +427,11 @@ export const HL_RULES = {
   counter: { keys: ['def', 'ref'], base: 0.25 },
   marathon: { keys: ['phy', 'cmp'], base: 0.45 },
   // 실수: invert — 능력치가 낮을수록 확률이 올라가요
-  serveFault: { keys: ['dis', 'cmp'], base: 0.5, invert: true },
+  serveFault: { keys: ['dri', 'pst', 'cmp'], base: 0.5, invert: true },
   intoNet: { keys: ['sho', 'int', 'cmp'], base: 0.2, invert: true },
   homeRun: { keys: ['pas'], base: 0.3, invert: true },
   sideOut: { keys: ['pst', 'cmp'], base: 0.25, invert: true },
-  backhandMiss: { keys: ['def', 'pas'], base: 0.25, invert: true },
+  backhandMiss: { keys: ['dis', 'pas'], base: 0.25, invert: true },
   choke: { keys: ['cmp'], base: 0.4, invert: true },
   airShot: { keys: ['ref', 'cmp'], base: 0.18, invert: true },
   afterYou: { keys: ['pst'], base: 0.3, invert: true },
@@ -434,7 +447,7 @@ export function hlChance(key, players, eff) {
 }
 
 /** 랠리 하나에서 나온 결정적 순간들. at: 몇 번째 샷에서 나왔는지 (수비 장면은 랠리 중간에 보여 줘요) */
-export function rallyHighlights(r, doubles, eff = (p, k) => Number(p[k]) || 60, rng = Math.random) {
+export function rallyHighlights(r, doubles, eff = (p, k) => getStat(p, k), rng = Math.random) {
   const out = [];
   const shots = r.shots;
   const last = shots[shots.length - 1];

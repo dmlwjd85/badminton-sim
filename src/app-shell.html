@@ -605,7 +605,7 @@
 <div id="tabTactics" class="hidden space-y-4 w-full min-w-0">
 <div class="glass-panel p-3 sm:p-6 rounded-3xl border-t-4 border-t-amber-500 min-w-0">
 <h3 class="font-display text-white flex items-center gap-2"><i class="fa-solid fa-chalkboard text-amber-400"></i> 전술판</h3>
-<p class="text-xs text-slate-400 mt-1 mb-3">선수·셔틀을 끌어 옮기고 화살표를 그린 뒤 <b class="text-slate-200">장면 저장</b>. 장면을 여러 개 만들고 <b class="text-slate-200">재생</b>하면 순서대로 움직이며 작전을 보여 줘요.</p>
+<p class="text-xs text-slate-400 mt-1 mb-3">선수·셔틀을 끌어 옮기고 화살표를 그린 뒤 <b class="text-slate-200">장면 저장</b>. 장면을 여러 개 만들고 <b class="text-slate-200">재생</b>하면 순서대로 움직이며 작전을 보여 줘요. 선수 주변의 반투명 타원은 그 선수가 커버하는 범위예요. 위치를 옮기면 범위도 따라가요.</p>
 
 <div id="tacBoardWrap" class="tac-wrap min-w-0">
 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -622,6 +622,13 @@
 <p id="tacHint" class="text-[11px] text-amber-200 mb-1.5"></p>
 <div id="tacBoardPanel" class="rounded-2xl border border-emerald-600/30 overflow-hidden bg-[#06101c] flex items-center justify-center">
 <canvas id="tacBoardCanvas" width="360" height="600" class="block max-w-full"></canvas>
+</div>
+<div class="tac-cover-legend" aria-label="커버 범위 색">
+<span><i class="tac-cover-swatch" style="background:#E69F00"></i>우리 1</span>
+<span><i class="tac-cover-swatch" style="background:#CC79A7"></i>우리 2</span>
+<span><i class="tac-cover-swatch" style="background:#0072B2"></i>상대 1</span>
+<span><i class="tac-cover-swatch" style="background:#009E73"></i>상대 2</span>
+<span class="text-slate-500">반투명 범위는 풋워크·백핸드에 따라 달라요. 겹치는 곳은 더 진해요.</span>
 </div>
 <div class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1" id="tacSteps"></div>
 <div class="grid grid-cols-4 gap-1.5 mt-2">
@@ -797,7 +804,7 @@
 <th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('ref')">REF <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
 <th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('int')">NET <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
 <th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('pst')">POS <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
-<th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('dis')">SRV <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
+<th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('dis')">BH <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
 <th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('cmp')">CMP <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
 <th class="py-3 px-1 cursor-pointer hover:text-white transition group text-orange-200" onclick="window.sortMasterStats('wrk')">DRV <i class="fa-solid fa-sort text-[9px] opacity-30 group-hover:opacity-100"></i></th>
 </tr>

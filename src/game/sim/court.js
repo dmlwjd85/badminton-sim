@@ -11,6 +11,7 @@ import { getStat } from '../stats.js';
 import { getPortraitUrl } from '../ui.js';
 import { fontStack } from '../utils.js';
 import { simTeamInfo } from '../constants.js';
+import { readFacing } from './coverage.js';
 
 export const COURT_L = 13.4;
 export const COURT_W = 6.1;
@@ -298,6 +299,7 @@ export class LiveCourt {
     });
     const r = clamp(this.pxPerM * 0.34, 10, 17);
     const list = [...this.players.values()].sort((a, b) => this.toScreen(a.x, a.y)[1] - this.toScreen(b.x, b.y)[1]);
+    if (typeof this.drawUnderPlayers === 'function') this.drawUnderPlayers(ctx);
     list.forEach((pl) => this.drawPlayer(ctx, pl, r));
     this.drawShuttle(ctx, now);
     if (this.fx) {
@@ -396,9 +398,10 @@ export class LiveCourt {
     const kit = kits[pl.side] || kits.A;
     const hot = this.highlight.has(pl.p.id);
     ctx.beginPath(); ctx.ellipse(sx, sy + r * 0.95, r * 0.95, r * 0.34, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
-    // 라켓 (치는 순간 휘둘러요)
-    const [nx, ny] = this.toScreen(0.5, pl.y);
-    const toward = Math.atan2(ny - sy, nx - sx);
+    // 라켓 (치는 순간 휘둘러요). 전술판에서 돌린 방향이 있으면 그 앞쪽, 없으면 네트 쪽.
+    const th = readFacing(pl);
+    const [ex, ey] = this.toScreen(pl.x + Math.cos(th) / COURT_L, pl.y + Math.sin(th) / COURT_W);
+    const toward = Math.atan2(ey - sy, ex - sx);
     // 라켓은 잘 쓰는 손 쪽 (오른손: 네트를 볼 때 오른쪽). 백핸드면 몸 반대쪽으로 넘어와요
     const hs = pl.p.hand === 'L' ? -1 : 1;
     const base = pl.bh && pl.swing > 0 ? -hs * 1.0 : hs * 0.95;

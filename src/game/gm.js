@@ -286,10 +286,10 @@ const p = window.allPlayersData.find(x => x.id === pId);
 if (!p) return;
 const b = getBonusStats(p).flat;
 const stats = {
-pac: (Number(p.pac)||60)+b.pac, sho: (Number(p.sho)||60)+b.sho, pas: (Number(p.pas)||60)+b.pas,
-dri: (Number(p.dri)||60)+b.dri, def: (Number(p.def)||60)+b.def, phy: (Number(p.phy)||60)+b.phy,
-ref: (Number(p.ref)||60)+b.ref, int: (Number(p.int)||60)+b.int, pst: (Number(p.pst)||60)+b.pst,
-dis: (Number(p.dis)||60)+b.dis, cmp: (Number(p.cmp)||60)+b.cmp, wrk: (Number(p.wrk)||60)+b.wrk
+pac: getStat(p, 'pac')+b.pac, sho: getStat(p, 'sho')+b.sho, pas: getStat(p, 'pas')+b.pas,
+dri: getStat(p, 'dri')+b.dri, def: getStat(p, 'def')+b.def, phy: getStat(p, 'phy')+b.phy,
+ref: getStat(p, 'ref')+b.ref, int: getStat(p, 'int')+b.int, pst: getStat(p, 'pst')+b.pst,
+dis: getStat(p, 'dis')+b.dis, cmp: getStat(p, 'cmp')+b.cmp, wrk: getStat(p, 'wrk')+b.wrk
 };
 const currentOvr = getOVRForPos(stats, p.pos);
 
