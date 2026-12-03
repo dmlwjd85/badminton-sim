@@ -5,7 +5,7 @@ import {
   coverageRadii, pointInCoverage, singlesHalfCoverageRatio,
   coveragePathPoints, coverageColorFor, COVER_COLORS,
   COVER_HOME_DEPTH, depthX, SINGLES_IN, COURT_L,
-  defaultFacing, readFacing, readStepFacing, isOnOwnSide,
+  defaultFacing, readFacing, readStepFacing, isOnOwnSide, isOnOwnCourt,
   LONG_PRESS_MS, MOVE_SLOP_PX, gestureAfterMove, isDoubleTap,
   facingFromCourtPoints, lerpAngle,
 } from './sim/coverage.js';
@@ -106,13 +106,17 @@ test('네트에서 자르면 상대 코트 점은 커버에 들어가지 않아�
 
 test('방향을 돌리면 타원의 앞·포핸드 쪽도 같이 돌아가요', () => {
   const r = coverageRadii(95, 95);
-  // 오른쪽으로 90도(+y): 앞은 위쪽 y, 네트 쪽은 옆이 됨
+  // 오른쪽으로 90도(+y): 앞은 위쪽 y. 기하만 볼 때는 코트 자르기를 끄고,
+  // 코트 안 점으로는 잘린 뒤에도 앞쪽이 맞는지 봐요.
   const face = Math.PI / 2;
   const mid = (r.back + r.front) / 2;
   const frontY = homeY + mid / 6.1;
   const backY = homeY - mid / 6.1;
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, frontY, { facing: face }), true);
-  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, backY, { facing: face }), false);
+  const noClip = { facing: face, clipAtNet: false };
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, frontY, noClip), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, backY, noClip), false);
+  const insideFrontY = homeY + 2.4 / 6.1;
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, insideFrontY, { facing: face }), true);
 });
 
 test('저장된 방향이 없으면 네트 쪽, 있으면 그 값을 써요 (옛 장면과 호환)', () => {
@@ -143,4 +147,24 @@ test('코트 두 점으로 바라보는 각도를 구해요', () => {
   assert.ok(Math.abs(facingFromCourtPoints(0.75, 0.5, 0.5, 0.5) - Math.PI) < 1e-9);
   const mid = lerpAngle(0, Math.PI, 0.5);
   assert.ok(Math.abs(Math.abs(mid) - Math.PI / 2) < 1e-9);
+});
+
+test('복식 옆줄·뒷줄 밖으로는 나가지 않아요. 자기 단식 코트 98%는 유지돼요', () => {
+  const r = coverageRadii(95, 95);
+  const noClip = { clipAtNet: false };
+  // 복식 옆줄 밖
+  assert.equal(isOnOwnCourt('A', homeX, 1.02), false);
+  assert.equal(isOnOwnCourt('A', homeX, -0.05), false);
+  assert.equal(isOnOwnCourt('A', -0.02, 0.5), false);
+  assert.equal(isOnOwnCourt('A', 0, 0.5), true);
+  assert.equal(isOnOwnCourt('A', 0.5, 0), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02, noClip), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02), false);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, -0.02, 0.5, noClip), true);
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, -0.02, 0.5), false);
+  // 돌려도 코트 밖은 잘려요
+  const face = Math.PI / 2;
+  assert.equal(pointInCoverage(homeX, homeY, 'A', 'R', r, homeX, 1.02, { facing: face }), false);
+  const ratio = singlesHalfCoverageRatio(r, 'A', 'R', 160);
+  assert.ok(ratio >= 0.98, `own singles half still ${ratio}`);
 });

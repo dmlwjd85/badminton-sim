@@ -109,11 +109,11 @@ class TacticsScene extends LiveCourt {
         const facing = readFacing(pl);
         const pts = coveragePathPoints(pl.x, pl.y, side, pl.p && pl.p.hand, radii, 72, { facing });
         if (!pts.length) return;
-        // 네트에서 잘라 상대 코트로 안 넘어가게. 옆줄·뒷줄 밖은 그대로 둠.
-        const x0 = side === 'A' ? -0.35 : 0.5;
-        const x1 = side === 'A' ? 0.5 : 1.35;
+        // 네트·복식 옆줄·뒷줄(바깥 흰 선) 안으로만. 회전해도 코트 밖으로 안 나가요.
+        const x0 = side === 'A' ? 0 : 0.5;
+        const x1 = side === 'A' ? 0.5 : 1;
         ctx.save();
-        clipPoly([[x0, -0.35], [x1, -0.35], [x1, 1.35], [x0, 1.35]]);
+        clipPoly([[x0, 0], [x1, 0], [x1, 1], [x0, 1]]);
         ctx.clip();
         ctx.beginPath();
         pts.forEach((pt, k) => {

@@ -71,13 +71,23 @@ export function isOnOwnSide(side, x) {
 }
 
 /**
+ * 자기 쪽 코트의 바깥 흰 선(복식 옆줄·뒷줄)과 네트 안인지.
+ * 선 위는 안으로 봐요.
+ */
+export function isOnOwnCourt(side, x, y) {
+  if (y < 0 || y > 1) return false;
+  if (side === 'A') return x >= 0 && x <= 0.5;
+  return x >= 0.5 && x <= 1;
+}
+
+/**
  * 코트 좌표(0~1)에서 한 점이 그 선수의 커버 안에 있는지.
  * facing(라디안, 0=+x)이 있으면 그 앞쪽이 타원의 긴 쪽이에요. 없으면 네트 쪽.
- * clipAtNet 기본값은 켜짐: 상대 코트로는 넘어가지 않아요. 옆줄·뒷줄 밖은 잘리지 않아요.
+ * 기본값은 자기 쪽 코트(네트·복식 옆줄·뒷줄) 안으로만 들어가요. clipAtNet:false 이면 자르지 않아요.
  */
 export function pointInCoverage(playerX, playerY, side, hand, radii, px, py, opts = {}) {
-  const clipAtNet = opts.clipAtNet !== false;
-  if (clipAtNet && !isOnOwnSide(side, px)) return false;
+  const clip = opts.clipToOwnCourt !== false && opts.clipAtNet !== false;
+  if (clip && !isOnOwnCourt(side, px, py)) return false;
   const th = Number.isFinite(Number(opts.facing)) ? Number(opts.facing) : defaultFacing(side);
   const dxM = (px - playerX) * COURT_L;
   const dyM = (py - playerY) * COURT_W;
