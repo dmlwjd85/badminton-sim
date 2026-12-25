@@ -5,7 +5,8 @@
  * - 감독: 작전·외치기는 다음 랠리부터, 인터벌(8점·11점)에는 선수들과 이야기할 수 있어요
  */
 import confetti from 'canvas-confetti';
-import { LiveCourt, depthX, getSimOrientation, setSimOrientation } from './court.js';
+import { depthX, getSimOrientation, setSimOrientation } from './court.js';
+import { PixelCourt } from './pixelCourt.js';
 import { SHOTS, NOTES, HIGHLIGHTS } from './rally.js';
 import { BadmintonMatch, buildRubbers, FORMATS } from './engine/bdMatch.js';
 import { getTactic, setTactic, TACTIC_OPTIONS } from './tactics.js';
@@ -90,7 +91,7 @@ class Director {
       onAction: (a, d) => this.action(a, d), onExit: () => this.askExit(), onOrient: () => { setSimOrientation(getSimOrientation() === 'portrait' ? 'landscape' : 'portrait'); this.court.resize(); },
       onResize: () => this.court.resize(), onPanel: () => { if (isWide() && this.court) this.court.resize(); },
     });
-    const c = new LiveCourt({ canvasId: 'simPitchCanvas', panelId: null }); this.court = c; c.host = this.md.pitch; c.setKits(this.kits.A.key, this.kits.B.key);
+    const c = new PixelCourt({ canvasId: 'simPitchCanvas', panelId: null }); this.court = c; c.host = this.md.pitch; c.setKits(this.kits.A.key, this.kits.B.key);
     c.onSay = (t, b, tone) => this.md.caption(t, { hot: 'big', good: 'def', bad: 'warn' }[tone] || ''); c.onNote = () => {};
     c.resize(); if (isWide() && this.canOrder) this.md.openTab('orders');
     this.md.feed({ icon: '🏟', cls: 'info', text: `${this.kits.A.name} 대 ${this.kits.B.name}${this.opts.league?.label ? ` · ${this.opts.league.label}` : ''} · ${this.M.rubbers.length > 1 ? '단체전 (2승 먼저)' : this.M.rubbers[0].label} · ${this.M.fmt.label}` });
@@ -152,14 +153,16 @@ class Director {
     const finals = hls.filter((h) => h.final); const first = r.shots[0];
     c.zones = { side: rec.S, right: rec.right, singles: !rec.doubles };
     Object.entries(first.pos).forEach(([id, v]) => { const pl = c.players.get(id); if (pl) c.place(id, pl.side, v.d, v.y); });
-    c.ball = { x: depthX(rec.S, first.pos[rec.server.id].d), y: first.pos[rec.server.id].y, z: 1.0, holder: null };
+    c.ball = { x: depthX(rec.S, first.pos[rec.server.id].d), y: first.pos[rec.server.id].y, z: 1.0, holder: null }; c.serveReady(rec.server.id, first.type);
     if (!quick) this.md.caption(`${rec.server.name} 서브 · ${this.kits[rec.S].short} ${rec.before[rec.S]}점(${rec.right ? '짝수' : '홀수'}) → ${rec.right ? '오른쪽' : '왼쪽'} 코트`);
     await this.wait(560); c.zones = null; this.notes = [];
     for (let i = 0; i < r.shots.length; i++) {
       await this.gate(); if (this.mode === 'fast') c.timeScale = 0.2;
-      const sh = r.shots[i]; await this.shot(sh, i === r.shots.length - 1, r.reason, finals.length > 0);
+      const sh = r.shots[i]; const nx = r.shots[i + 1]; if (nx) { const o = nx.side === 'A' ? 'B' : 'A'; c.aim({ id: nx.hitter.id, type: nx.type, bh: nx.stroke === 'bh', x: depthX(o, nx.d), y: nx.y, gap: 80 * c.timeScale }); }
+      await this.shot(sh, i === r.shots.length - 1, r.reason, finals.length > 0);
       for (const h of hls.filter((x) => !x.final && x.at === i)) await this.highlight(h, false);
     }
+    c.react(r.winner);
     for (const h of finals.slice(0, quick ? 1 : 2)) await this.highlight(h, true);
     // 가끔 스매시 득점에도 만화 한 컷
     const last = r.shots[r.shots.length - 1]; const had = hls.some((h) => !h.blunder && pickBdMangaScene(h.key, 'M'));
@@ -179,9 +182,9 @@ class Director {
     const fz = S.fz ?? (shot.type === 'lift' ? 0.7 : shot.type === 'clear' ? 2.6 : serve ? 1.0 : 1.5); let tz = S.tz ?? (UP.has(shot.type) ? 2.5 : 0.9); if (shot.winner || shot.err === 'out') tz = 0;
     const bh = shot.stroke === 'bh'; const ox = opp === 'A' ? 0.5 - shot.d / 13.4 : 0.5 + shot.d / 13.4;
     if (shot.err === 'net') {
-      await c.fly({ backhand: bh, fromId: shot.hitter.id, x: 0.5 + (shot.side === 'A' ? -0.01 : 0.01), y: shot.y, z: 1.2, arc: 0.2, speed: S.speed * 0.8, fz });
+      await c.fly({ type: shot.type, backhand: bh, fromId: shot.hitter.id, x: 0.5 + (shot.side === 'A' ? -0.01 : 0.01), y: shot.y, z: 1.2, arc: 0.2, speed: S.speed * 0.8, fz });
       await c.fly({ x: depthX(shot.side, 0.3), y: shot.y, z: 0, arc: 0, speed: 3, fz: 1.2 }); c.mark(depthX(shot.side, 0.3), shot.y, 'out');
-    } else { await c.fly({ backhand: bh, fromId: shot.hitter.id, x: shot.err === 'out' ? ox : lx, y: shot.y, z: tz, arc: S.arc, speed: S.speed, decel: S.decel, fz }); if (shot.err === 'out') c.mark(ox, shot.y, 'out'); else if (shot.winner) c.mark(lx, shot.y, 'win'); }
+    } else { await c.fly({ type: shot.type, backhand: bh, fromId: shot.hitter.id, x: shot.err === 'out' ? ox : lx, y: shot.y, z: tz, arc: S.arc, speed: S.speed, decel: S.decel, fz }); if (shot.err === 'out') c.mark(ox, shot.y, 'out'); else if (shot.winner) c.mark(lx, shot.y, 'win'); }
     if (isLast && !quietEnd && !this.quick) { if (reason === 'error') c.showFx(shot.err === 'net' ? 'NET' : 'OUT', '#f87171', `${shot.hitter.name}`); else c.showFx(shot.type === 'smash' ? 'SMASH!' : shot.type === 'kill' ? 'KILL!' : 'POINT!', '#fde047', `${shot.hitter.name} ${S.name}`); }
     await this.wait(80);
   }
@@ -192,7 +195,7 @@ class Director {
     this.court.showFx(H.en, H.color, `${H.icon} ${H.name}${h.player ? ` · ${h.player.name}` : ''}`, true); this.md.caption(`${H.icon} ${H.name}${h.blunder ? '…' : '!'}${h.player ? ` ${h.player.name}` : ''}`, h.blunder ? 'warn' : 'big');
     if (big) { try { confetti({ particleCount: 60, spread: 70, origin: { y: 0.45 }, zIndex: 9999, disableForReducedMotion: true, colors: [H.color, '#ffffff', '#fde047'] }); } catch (err) { /* 무시 */ } }
     if (!h.blunder && this.mode !== 'fast' && !this.quick && pickBdMangaScene(h.key, 'M') && this.mangaLeft > 0) { await sleep(350); if (await this.manga(h.key, h.player)) return; }
-    await this.wait(final ? 1100 : 620);
+    await this.wait(final ? 1100 : 0);
   }
 
   async afterRally(rec, ev) {

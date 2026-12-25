@@ -253,7 +253,7 @@ export class LiveCourt {
     if (f) {
       const t = f.dur <= 0 ? 1 : clamp((now - f.t0) / f.dur, 0, 1);
       // 셔틀은 처음엔 빠르고 끝에서 느려져요
-      const e = 1 - Math.pow(1 - t, f.decel);
+      const q = f.cut || 1; const e = (1 - Math.pow(1 - t * q, f.decel)) / (1 - Math.pow(1 - q, f.decel)); // cut < 1: 끝에서도 멈추지 않고 떨어져요
       b.x = lerp(f.fx, f.tx, e); b.y = lerp(f.fy, f.ty, e);
       b.z = lerp(f.fz, f.tz, e) + f.arc * 4 * e * (1 - e);
       if (f.netFall && e > 0.5) { b.x = lerp(f.fx, 0.5, 0.98); b.z = Math.max(0, lerp(f.fz, 0, (e - 0.5) * 2)); }
