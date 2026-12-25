@@ -11,16 +11,17 @@ function load() {
   try { const o = JSON.parse(localStorage.getItem(STORE) || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* 무시 */ }
   return {};
 }
-window.simTactics = window.simTactics || load();
+const W = typeof window === 'undefined' ? globalThis : window; // 테스트(node)에서도 불러올 수 있게
+W.simTactics = W.simTactics || load();
 
 export function getTactic(teamKey) {
-  const t = { ...DEFAULT_TACTIC, ...(window.simTactics[teamKey] || {}) };
+  const t = { ...DEFAULT_TACTIC, ...(W.simTactics[teamKey] || {}) };
   // 예전 값이 남아 있으면 기본값으로
   Object.keys(TACTIC_OPTIONS).forEach((k) => { if (!TACTIC_OPTIONS[k].opts[t[k]]) t[k] = DEFAULT_TACTIC[k]; });
   return t;
 }
 export function setTactic(teamKey, key, value) {
   if (!TACTIC_OPTIONS[key] || !TACTIC_OPTIONS[key].opts[value]) return;
-  window.simTactics[teamKey] = { ...getTactic(teamKey), [key]: value };
-  try { localStorage.setItem(STORE, JSON.stringify(window.simTactics)); } catch (e) { /* 무시 */ }
+  W.simTactics[teamKey] = { ...getTactic(teamKey), [key]: value };
+  try { localStorage.setItem(STORE, JSON.stringify(W.simTactics)); } catch (e) { /* 무시 */ }
 }

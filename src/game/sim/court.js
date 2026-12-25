@@ -47,7 +47,7 @@ export function getSimOrientation() {
     const v = localStorage.getItem('sbd_sim_orient');
     if (v === 'portrait' || v === 'landscape') return v;
   } catch (e) { /* 무시 */ }
-  return (typeof window !== 'undefined' && window.innerWidth < 768) ? 'portrait' : 'landscape';
+  return (typeof window !== 'undefined' && window.innerWidth < 768 && window.innerHeight > window.innerWidth) ? 'portrait' : 'landscape';
 }
 export function setSimOrientation(v) {
   try { localStorage.setItem('sbd_sim_orient', v); } catch (e) { /* 무시 */ }
@@ -83,6 +83,14 @@ export class LiveCourt {
     panel?.classList.toggle('sim-portrait', this.orient === 'portrait');
     const ratio = (COURT_L + 1.4) / (COURT_W + 1.2);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (this.host) {
+      // 매치데이 화면: 주어진 칸에 꽉 차게
+      const bw = this.host.clientWidth; const bh = this.host.clientHeight; if (bw < 40 || bh < 40) return;
+      let w; let h;
+      if (this.orient === 'portrait') { w = Math.min(bw, bh / ratio); h = w * ratio; } else { h = Math.min(bh, bw / ratio); w = h * ratio; }
+      this.applySize(Math.round(w), Math.round(h), dpr);
+      return;
+    }
     if (this.fullscreen) {
       const fw = window.innerWidth - 16; const fh = window.innerHeight - (this.fullExtraH || 150);
       let w; let h;
@@ -115,7 +123,7 @@ export class LiveCourt {
     }
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
-    this.W = cssW; this.H = cssH; this.dpr = dpr;
+    this.W = cssW; this.H = cssH; this.dpr = dpr; this.floor = null;
     if (this.orient === 'portrait') {
       const mx = cssW * (0.6 / (COURT_W + 1.2)); const my = cssH * (0.7 / (COURT_L + 1.4));
       this.rect = { x0: mx, y0: my, w: cssW - mx * 2, h: cssH - my * 2 };
@@ -181,6 +189,7 @@ export class LiveCourt {
   snap() { this.players.forEach((pl) => { pl.x = pl.tx; pl.y = pl.ty; }); }
 
   say(text, badge, tone) {
+    if (this.onSay) { this.onSay(text, badge, tone); return; }
     const cap = document.getElementById('simPitchCaption');
     if (cap && text) cap.textContent = text;
     const bd = document.getElementById('simPitchBadge');
@@ -192,6 +201,7 @@ export class LiveCourt {
   }
 
   note(text) {
+    if (this.onNote) { this.onNote(text); return; }
     const el = document.getElementById('simNote');
     if (el && text) el.textContent = text;
     const bar = document.getElementById('simNoteBar');
@@ -302,94 +312,89 @@ export class LiveCourt {
     if (typeof this.drawUnderPlayers === 'function') this.drawUnderPlayers(ctx);
     list.forEach((pl) => this.drawPlayer(ctx, pl, r));
     this.drawShuttle(ctx, now);
-    if (this.fx) {
-      const t = (now - this.fx.t0) / this.fx.dur;
-      if (t >= 1) this.fx = null;
-      else {
-        const s = 1 + 0.22 * Math.sin(Math.min(1, t * 3) * Math.PI / 2);
-        ctx.save();
-        ctx.globalAlpha = t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25;
-        ctx.translate(W / 2, H / 2);
-        ctx.scale(s, s);
-        // 긴 영어 이름도 코트 폭 안에 들어가게
-        let fs = Math.round(Math.min(W, H) * 0.15);
-        ctx.font = `900 ${fs}px ${fontStack('num')}`;
-        const tw = ctx.measureText(this.fx.text).width;
-        if (tw > W * 0.9) { fs = Math.floor(fs * (W * 0.9) / tw); ctx.font = `900 ${fs}px ${fontStack('num')}`; }
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-        ctx.strokeText(this.fx.text, 0, 0);
-        ctx.fillStyle = this.fx.color;
-        ctx.fillText(this.fx.text, 0, 0);
-        if (this.fx.sub) {
-          const ss = Math.max(12, Math.round(fs * 0.42));
-          ctx.font = `900 ${ss}px ${fontStack('body')}`;
-          const sw = ctx.measureText(this.fx.sub).width + 16;
-          ctx.fillStyle = 'rgba(0,0,0,0.7)';
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(-sw / 2, fs * 0.62, sw, ss + 10, 6); else ctx.rect(-sw / 2, fs * 0.62, sw, ss + 10);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(this.fx.sub, 0, fs * 0.62 + (ss + 10) / 2);
-        }
-        ctx.restore();
-      }
-    }
+    this.drawFx(ctx, now);
   }
 
+  /** 가운데 큰 글씨: 띠가 옆에서 밀려 들어와요 */
+  drawFx(ctx, now) {
+    if (!this.fx) return;
+    const { W, H } = this; const t = (now - this.fx.t0) / this.fx.dur;
+    if (t >= 1) { this.fx = null; return; }
+    const inn = Math.min(1, t * 6); const out = t > 0.8 ? (1 - t) / 0.2 : 1; const e = 1 - Math.pow(1 - inn, 3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, out);
+    const cy = H * 0.5; const bh = Math.min(88, H * 0.17);
+    ctx.fillStyle = 'rgba(2,6,23,0.74)'; ctx.fillRect(-W * (1 - e), cy - bh / 2, W, bh);
+    ctx.fillStyle = this.fx.color; ctx.fillRect(-W * (1 - e), cy - bh / 2, W, 3); ctx.fillRect(W * (1 - e), cy + bh / 2 - 3, W, 3);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let fs = Math.round(bh * (this.fx.sub ? 0.56 : 0.72)); ctx.font = `900 ${fs}px ${fontStack('num')}`;
+    const tw = ctx.measureText(this.fx.text).width; if (tw > W * 0.9) { fs = Math.floor((fs * W * 0.9) / tw); ctx.font = `900 ${fs}px ${fontStack('num')}`; }
+    ctx.fillText(this.fx.text, W / 2 + W * 0.25 * (1 - e), cy - (this.fx.sub ? bh * 0.13 : 0));
+    if (this.fx.sub) { let ss = Math.max(12, Math.round(bh * 0.2)); ctx.font = `700 ${ss}px ${fontStack('body')}`; const sw = ctx.measureText(this.fx.sub).width; if (sw > W * 0.94) { ss = Math.floor((ss * W * 0.94) / sw); ctx.font = `700 ${ss}px ${fontStack('body')}`; } ctx.fillStyle = '#fff'; ctx.fillText(this.fx.sub, W / 2 - W * 0.2 * (1 - e), cy + bh * 0.29); }
+    ctx.restore();
+  }
+
+  /* ───── 코트 ───── */
   drawCourt(ctx) {
-    const { W, H } = this;
-    // 체육관 바닥
-    ctx.fillStyle = '#1b2433';
-    ctx.fillRect(0, 0, W, H);
+    // 바닥은 크기·방향·팀이 바뀔 때만 새로 그려 둬요
+    const key = `${this.W}|${this.H}|${this.dpr}|${this.flip}|${this.orient}|${this.kits ? this.kits.A.hex + this.kits.B.hex : ''}`;
+    if (!this.floor || this.floorKey !== key) {
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(this.W * this.dpr)); c.height = Math.max(1, Math.floor(this.H * this.dpr));
+      const g = c.getContext('2d'); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.paintFloor(g); this.floor = c; this.floorKey = key;
+    }
+    ctx.drawImage(this.floor, 0, 0, this.W, this.H);
     const P = (x, y) => this.toScreen(x, y);
-    const poly = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const [sx, sy] = P(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }); ctx.closePath(); };
-    const line = (x1, y1, x2, y2) => { const [a, b] = P(x1, y1); const [c, d] = P(x2, y2); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); };
-    // 코트 바닥 (초록 매트) — 양 팀 쪽에 살짝 팀색
-    poly([[0, 0], [1, 0], [1, 1], [0, 1]]);
-    ctx.fillStyle = '#167a52'; ctx.fill();
-    const kits = this.kits || { A: { hex: '#ef4444' }, B: { hex: '#3b82f6' } };
-    ['A', 'B'].forEach((side) => {
-      const x0 = side === 'A' ? 0 : 0.5; const x1 = side === 'A' ? 0.5 : 1;
-      poly([[x0, 0], [x1, 0], [x1, 1], [x0, 1]]);
-      ctx.globalAlpha = 0.1; ctx.fillStyle = kits[side].hex; ctx.fill(); ctx.globalAlpha = 1;
-    });
     // 서브 차례: 서비스 코트 강조
     if (this.zones) {
       const z = this.zones;
-      const near = depthX(z.side, 1.98 / 1); const far = z.side === 'A' ? (z.singles ? 0 : LONG_DBL) : (z.singles ? 1 : 1 - LONG_DBL);
+      const near = depthX(z.side, 1.98); const far = z.side === 'A' ? (z.singles ? 0 : LONG_DBL) : (z.singles ? 1 : 1 - LONG_DBL);
       // A쪽에서 오른쪽 = 화면 기준 홈 선수가 네트를 볼 때 오른쪽 = y 큰 쪽
       const rightY = z.side === 'A' ? [0.5, z.singles ? 1 - SINGLES_IN : 1] : [z.singles ? SINGLES_IN : 0, 0.5];
       const leftY = z.side === 'A' ? [z.singles ? SINGLES_IN : 0, 0.5] : [0.5, z.singles ? 1 - SINGLES_IN : 1];
       const yy = z.right ? rightY : leftY;
-      poly([[near, yy[0]], [far, yy[0]], [far, yy[1]], [near, yy[1]]]);
-      ctx.fillStyle = 'rgba(253,224,71,0.16)'; ctx.fill();
+      ctx.beginPath(); [[near, yy[0]], [far, yy[0]], [far, yy[1]], [near, yy[1]]].forEach(([x, y], i) => { const [sx, sy] = P(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }); ctx.closePath();
+      ctx.fillStyle = 'rgba(253,224,71,0.17)'; ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2;
+  }
+
+  paintFloor(ctx) {
+    const { W, H } = this;
+    const P = (x, y) => this.toScreen(x, y);
+    const poly = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const [sx, sy] = P(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }); ctx.closePath(); };
+    const line = (x1, y1, x2, y2) => { const [a, b] = P(x1, y1); const [c, d] = P(x2, y2); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); };
+    const kits = this.kits || { A: { hex: '#ef4444' }, B: { hex: '#3b82f6' } };
+    // 체육관 나무 바닥 (어둡게)
+    const og = ctx.createLinearGradient(0, 0, 0, H); og.addColorStop(0, '#2a2230'); og.addColorStop(1, '#1b1824'); ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.lineWidth = 1; for (let i = 0; i < Math.max(W, H); i += 9) { ctx.beginPath(); if (this.orient === 'portrait') { ctx.moveTo(i, 0); ctx.lineTo(i, H); } else { ctx.moveTo(0, i); ctx.lineTo(W, i); } ctx.stroke(); }
+    // 코트 매트
+    poly([[-0.018, -0.035], [1.018, -0.035], [1.018, 1.035], [-0.018, 1.035]]); ctx.fillStyle = '#0f6a4a'; ctx.fill();
+    poly([[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const [ax, ay] = P(0, 0.5); const [bx, by] = P(1, 0.5); const cg = ctx.createLinearGradient(ax, ay, bx, by); cg.addColorStop(0, '#168259'); cg.addColorStop(0.5, '#1b9467'); cg.addColorStop(1, '#168259');
+    ctx.fillStyle = cg; ctx.fill();
+    ['A', 'B'].forEach((side) => { const x0 = side === 'A' ? 0 : 0.5; poly([[x0, 0], [x0 + 0.5, 0], [x0 + 0.5, 1], [x0, 1]]); ctx.globalAlpha = 0.1; ctx.fillStyle = kits[side].hex; ctx.fill(); ctx.globalAlpha = 1; });
+    // 천장 조명이 비친 빛과 가장자리 어둠
+    ctx.save(); poly([[0, 0], [1, 0], [1, 1], [0, 1]]); ctx.clip();
+    [0.2, 0.5, 0.8].forEach((x) => { const [lx, ly] = P(x, 0.5); const rad = this.pxPerM * 3.4; const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, rad); g.addColorStop(0, 'rgba(255,255,255,0.1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2); });
+    const [mx, my] = P(0.5, 0.5); const vg = ctx.createRadialGradient(mx, my, Math.min(W, H) * 0.4, mx, my, Math.max(W, H) * 0.6); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,20,18,0.3)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.94)'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
     poly([[0, 0], [1, 0], [1, 1], [0, 1]]); ctx.stroke();
     ctx.lineWidth = 1.6;
     line(0, SINGLES_IN, 1, SINGLES_IN); line(0, 1 - SINGLES_IN, 1, 1 - SINGLES_IN);
     [0.5 - SHORT_LINE, 0.5 + SHORT_LINE].forEach((x) => line(x, 0, x, 1));
     [LONG_DBL, 1 - LONG_DBL].forEach((x) => line(x, 0, x, 1));
     line(0, 0.5, 0.5 - SHORT_LINE, 0.5); line(0.5 + SHORT_LINE, 0.5, 1, 0.5);
-    // 네트 (흰 띠 + 기둥)
+    // 네트: 그림자 → 그물 → 흰 띠 → 기둥
     const [n1x, n1y] = P(0.5, -0.04); const [n2x, n2y] = P(0.5, 1.04);
     ctx.save();
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(n1x + 2, n1y + 3); ctx.lineTo(n2x + 2, n2y + 3); ctx.stroke();
-    ctx.strokeStyle = 'rgba(226,232,240,0.55)'; ctx.lineWidth = 5; ctx.setLineDash([2, 2]);
-    ctx.beginPath(); ctx.moveTo(n1x, n1y); ctx.lineTo(n2x, n2y); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(n1x, n1y); ctx.lineTo(n2x, n2y); ctx.stroke();
-    [[n1x, n1y], [n2x, n2y]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill(); });
+    ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(n1x + 3, n1y + 4); ctx.lineTo(n2x + 3, n2y + 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(226,232,240,0.5)'; ctx.lineWidth = 6; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(n1x, n1y); ctx.lineTo(n2x, n2y); ctx.stroke();
+    ctx.setLineDash([]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(n1x, n1y); ctx.lineTo(n2x, n2y); ctx.stroke();
+    [[n1x, n1y], [n2x, n2y]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#334155'; ctx.stroke(); });
     ctx.restore();
-    // 팀 이름 (끝선 밖)
+    // 팀 이름 (끝선 밖). 가로로 볼 때는 옆이 좁아 잘리므로 세로에서만
+    if (this.orient !== 'portrait') return;
     ctx.font = `800 11px ${fontStack('body')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ['A', 'B'].forEach((side) => {
-      const [sx, sy] = P(side === 'A' ? -0.03 : 1.03, 0.5);
-      ctx.fillStyle = kits[side].hex; ctx.fillText(kits[side].short || side, sx, sy);
-    });
+    ['A', 'B'].forEach((side) => { const [sx, sy] = P(side === 'A' ? -0.033 : 1.033, 0.5); ctx.fillStyle = '#e2e8f0'; ctx.fillText(kits[side].short || side, sx, sy); });
   }
 
   drawPlayer(ctx, pl, r) {
@@ -425,6 +430,12 @@ export class LiveCourt {
       const cw = iw * 0.5; const cx0 = (iw - cw) / 2; const cy0 = ih * 0.3;
       ctx.drawImage(img, cx0, cy0, cw, cw, sx - inner, sy - inner, inner * 2, inner * 2);
       ctx.restore();
+    }
+    // 체력 (아래쪽 얇은 반원): 떨어지면 노랑 → 빨강
+    if (pl.st != null && pl.st < 75) {
+      const R = r * 1.08; const a0 = Math.PI * 0.18; const a1 = Math.PI * 0.82; ctx.save(); ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(2,6,23,0.75)'; ctx.beginPath(); ctx.arc(sx, sy, R, a0, a1); ctx.stroke();
+      ctx.strokeStyle = pl.st < 50 ? '#ef4444' : '#facc15'; ctx.beginPath(); ctx.arc(sx, sy, R, a1 - (a1 - a0) * (pl.st / 100), a1); ctx.stroke(); ctx.restore();
     }
     if (hot) { ctx.lineWidth = 3; ctx.strokeStyle = '#fde047'; ctx.beginPath(); ctx.arc(sx, sy, r * 1.08 + 2, 0, Math.PI * 2); ctx.stroke(); }
     const name = String(pl.p.name || '').slice(0, 4);
@@ -487,37 +498,11 @@ export class LiveCourt {
     ctx.beginPath(); ctx.arc(0, 0, s * 0.62, 0, Math.PI * 2); ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
   }
-
-  /** 경기 전: 빈 코트 한 장 */
-  idle(plA = [], plB = []) {
-    this.stop();
-    this.resize();
-    this.flip = false;
-    this.setRosters(plA, plB);
-    this.ball = { x: 0.5, y: 0.5, z: 1.55, holder: null };
-    this.flight = null; this.trail = []; this.fx = null; this.marks = []; this.zones = null; this.highlight = new Set();
-    this.draw(performance.now());
-    this.say('경기 시작을 누르면 선수들이 움직이며 중계해요', '대기', 'info');
-  }
 }
 
-export const liveCourt = new LiveCourt();
-if (typeof window !== 'undefined' && import.meta.env && import.meta.env.DEV) window.__courtZ = () => liveCourt.ball.z;
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('resize', () => { if (liveCourt.running) liveCourt.resize(); });
-}
-
+/** 세로/가로 고르기 버튼 (전술판) */
 export function paintSimOrientButton() {
   const o = getSimOrientation();
   document.querySelectorAll('[data-orient]').forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-orient') === o));
 }
-if (typeof window !== 'undefined') {
-  window.repaintSimOrient = paintSimOrientButton;
-  window.simSetOrient = (o) => {
-    setSimOrientation(o);
-    paintSimOrientButton();
-    liveCourt.resize();
-    if (!liveCourt.running) liveCourt.draw(performance.now());
-  };
-}
+if (typeof window !== 'undefined') window.repaintSimOrient = paintSimOrientButton;
