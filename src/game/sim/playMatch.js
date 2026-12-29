@@ -25,10 +25,12 @@ import { pickBdMangaScene, preloadMangaCutIns, showMangaCutIn } from './mangaCut
 export const PLAY_LEN = { short: ['7점', 7], normal: ['11점', 11], long: ['15점', 15] };
 export const PLAY_LEVEL = Object.entries(LEVELS).map(([k, v]) => [k, v.label]);
 export const PLAY_EVENT = { doubles: '복식', mixed: '혼합복식', singles: '단식' };
-export const playSet = memo('sbd_play', { side: 'A', event: 'doubles', who: '', level: 'easy', len: 'short' });
+export const playSet = memo('sbd_play', { side: '', event: 'doubles', who: '', level: 'easy', len: 'short' });
 const e = escapeHtml;
 
 export const playPeople = (side) => getSimSquad(side);
+/** 지금 설정. 팀을 고른 적이 없으면 로그인한 내가 있는 팀으로 */
+export function playNow() { const s = playSet.get(); if (s.side !== 'A' && s.side !== 'B') s.side = playPeople('B').some((p) => p.id === window.playerState?.id) ? 'B' : 'A'; return s; }
 /** 조작할 선수의 기본: 로그인한 나, 아니면 첫 선수 */
 export function playWho(side) { const l = playPeople(side); const s = playSet.get(); return l.find((p) => p.id === s.who) || l.find((p) => p.id === window.playerState?.id) || l[0] || null; }
 
@@ -58,7 +60,7 @@ window.startPlay = () => {
 };
 
 class PlayDirector {
-  constructor() { this.set = playSet.get(); this.side = this.set.side === 'B' ? 'B' : 'A'; this.foe = this.side === 'A' ? 'B' : 'A'; const kit = (s) => { const t = simTeamInfo(simSlotTeam(s)); return { key: simSlotTeam(s), name: t.name, short: t.short, hex: t.hex }; }; this.kits = { A: kit('A'), B: kit('B') }; this.boot(); }
+  constructor() { this.set = playNow(); this.side = this.set.side === 'B' ? 'B' : 'A'; this.foe = this.side === 'A' ? 'B' : 'A'; const kit = (s) => { const t = simTeamInfo(simSlotTeam(s)); return { key: simSlotTeam(s), name: t.name, short: t.short, hex: t.hex }; }; this.kits = { A: kit('A'), B: kit('B') }; this.boot(); }
 
   boot() {
     const ev = PLAY_EVENT[this.set.event] ? this.set.event : 'doubles'; const who = playWho(this.side); const level = this.set.level; const mine = myPair(this.side, who, ev); const F = getSimLineup(this.foe); const theirs = ev === 'singles' ? [F.single] : (ev === 'mixed' && F.mixed) || F.doubles1; const [a, b] = this.side === 'A' ? [mine, theirs] : [theirs, mine]; const me = mine.find((p) => who && p.id === who.id) || mine[0]; const all = [...a, ...b];
@@ -86,7 +88,7 @@ class PlayDirector {
     this.md.overlay(`<div class="pl-in pl-two"><div><p class="md-rep-res">직접 뛰기 · ${e(ev)} · ${e(L)}</p><canvas class="pl-stage" id="plStage"></canvas><h4>${e(this.who.name)} 선수로 ${E.target}점 경기</h4><h5 class="md-h">오늘의 미션</h5>${missionList(this.missions)}</div>
 <div><h5 class="md-h">조작</h5>${howTo({ touch: isTouch(), stick: this.set.level === 'hard' ? '셔틀 쪽으로 직접 달려요. 칠 때는 겨누기' : '더 빨리 뛰기. 칠 때 밀면 그쪽으로 겨눠요', rows: [{ k: '멀리', d: '클리어·로브. 상대를 맨 뒤로 보내요' }, { k: '세게', d: '스매시·네트 킬. 높이 떴을 때!' }, { k: '짧게', d: '드롭·헤어핀. 네트 앞에 살짝' }], keys: [['방향키', '움직이기 · 겨누기'], ['X', '세게 (스매시·킬)'], ['Z', '멀리 (클리어·로브)'], ['C', '짧게 (드롭·헤어핀)'], ['Esc', '잠깐 멈춤']] })}
 <div class="pl-cue"><canvas id="plCue" width="220" height="96"></canvas><p><b>누르는 때</b> 줄어드는 동그라미가 발밑 동그라미와 <b>겹칠 때</b> 누르면 완벽한 샷!</p></div>
-<button type="button" class="md-btn md-btn-main md-btn-wide" data-act="go">경기 시작</button></div></div>`, 'is-play-in');
+<div class="pl-btns is-two"><button type="button" class="md-btn md-btn-main" data-act="go">경기 시작</button><button type="button" class="md-btn" data-act="close">돌아가기</button></div></div></div>`, 'is-play-in');
     const n = us.length; stage(document.getElementById('plStage'), us.map((p, i) => ({ p, hex: kit.hex, num: i + 1, left: p.hand === 'L', anim: `${p.id === this.who.id ? 'bHop' : 'bTwirl'}${p.hand === 'L' ? 'L' : ''}`, x: (i + 0.5) / n })), { scale: 3 }); this.cueDemo();
   }
 
@@ -155,10 +157,10 @@ class PlayDirector {
 
   /* ───── 화면 덮개 ───── */
   action(a, d) {
-    sfx.wake(); if (a === 'go') { this.md.hideOverlay(); this.start(); } else if (a === 'resume') this.md.pause(false); else if (a === 'quit') this.askExit(); else if (a === 'close') this.close(); else if (a === 'again') { this.md.hideOverlay(); this.set = playSet.get(); this.boot(); this.court.reset(this.E); this.md.setScore(0, 0); this.start(); } else if (a === 'level') { playSet.set({ level: d.v }); this.endPanel(); }
+    sfx.wake(); if (a === 'go') { this.md.hideOverlay(); this.start(); } else if (a === 'resume') this.md.pause(false); else if (a === 'quit') this.askExit(); else if (a === 'close') this.close(); else if (a === 'again') { this.md.hideOverlay(); this.set = playNow(); this.boot(); this.court.reset(this.E); this.md.setScore(0, 0); this.start(); } else if (a === 'level') { playSet.set({ level: d.v }); this.endPanel(); }
   }
 
-  start() { this.phase = 'play'; this.last = performance.now(); this.court.quiet = false; this.ctl.off(false); this.clock(); sfx.play('whistle'); this.md.caption(this.set.level === 'hard' ? '셔틀 쪽으로 직접 달려가서, 동그라미가 겹칠 때 눌러요.' : '노란 이름표가 나예요. 동그라미가 겹칠 때 눌러요!', 'hint'); this.capHold = this.last + 2600; this.court.showFx('PLAY!', '#fde047', `${this.kits.A.short} 대 ${this.kits.B.short}`); }
+  start() { this.phase = 'play'; this.last = performance.now(); this.court.quiet = false; this.court.greet(); this.ctl.off(false); this.clock(); sfx.play('whistle'); this.md.caption(this.set.level === 'hard' ? '셔틀 쪽으로 직접 달려가서, 동그라미가 겹칠 때 눌러요.' : '노란 이름표가 나예요. 동그라미가 겹칠 때 눌러요!', 'hint'); this.capHold = this.last + 2600; this.court.showFx('PLAY!', '#fde047', `${this.kits.A.short} 대 ${this.kits.B.short}`); }
 
   onPause(on) { if (this.dead) return; if (on) { if (this.phase === 'play' && !this.asking) this.pausePanel(); this.ctl.off(true); sfx.crowd(0); } else { if (this.phase === 'play') { this.md.hideOverlay(); this.ctl.off(false); } this.last = performance.now(); } }
 

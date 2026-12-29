@@ -8,7 +8,7 @@ import { getTactic, setTactic, TACTIC_OPTIONS } from './tactics.js';
 import { FORMATS } from './engine/bdMatch.js';
 import { simStat, getCoachSide, setCoachSide, getViewMode, setViewMode, getEvent, setEvent, getFormat, setFormat, EVENTS, VIEW_MODES } from './match.js';
 
-import { playSet, playPeople, playWho, PLAY_LEN, PLAY_LEVEL, PLAY_EVENT } from './playMatch.js';
+import { playSet, playNow, playPeople, playWho, PLAY_LEN, PLAY_LEVEL, PLAY_EVENT } from './playMatch.js';
 
 const ROLE_KR = { Front: '전위', Rear: '후위', All: '올라운더', Single: '단식', 미정: '미정' };
 const avg = (l) => (l.length ? Math.round(l.reduce((s, p) => s + getOVR(p), 0) / l.length) : 0);
@@ -64,7 +64,7 @@ window.renderSimMatchTab = () => {
   const aA = teamAreas(cur.A, simStat); const aB = teamAreas(cur.B, simStat);
   const { plan, why } = scoutOf(cs); const same = Object.keys(plan).every((k) => tac[k] === plan[k]);
   const seg = (fn, opts, on) => `<div class="md-seg">${opts.map(([k, l]) => `<button type="button" onclick="${fn}('${k}')" class="${k === on ? 'is-on' : ''}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
-  const mode = getMode(); const ps = playSet.get(); const pseg = (k, opts, on) => `<div class="md-seg">${opts.map(([v, l]) => `<button type="button" onclick="window.setPlayOpt('${k}','${v}')" class="${v === on ? 'is-on' : ''}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`; const ppl = playPeople(ps.side); const who = playWho(ps.side);
+  const mode = getMode(); const ps = playNow(); const pseg = (k, opts, on) => `<div class="md-seg">${opts.map(([v, l]) => `<button type="button" onclick="window.setPlayOpt('${k}','${v}')" class="${v === on ? 'is-on' : ''}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`; const ppl = playPeople(ps.side); const who = playWho(ps.side);
   const playOpts = `<div class="mc-opt"><span>내 팀</span>${pseg('side', [['A', kA.name], ['B', kB.name]], ps.side)}</div><div class="mc-opt"><span>종목</span>${pseg('event', Object.entries(PLAY_EVENT), ps.event)}</div>
 ${ppl.length ? `<div class="mc-opt"><span>내 선수</span><select class="mc-who" onchange="window.setPlayOpt('who', this.value)" aria-label="조작할 선수">${ppl.map((p) => `<option value="${escapeHtml(p.id)}" ${who && who.id === p.id ? 'selected' : ''}>${escapeHtml(p.name)} · ${ROLE_KR[p.pos] || '미정'}${p.hand === 'L' ? ' · 왼손' : ''} · ${getOVR(p)}</option>`).join('')}</select></div>` : ''}
 <div class="mc-opt"><span>난이도</span>${pseg('level', PLAY_LEVEL, ps.level)}</div><div class="mc-opt"><span>점수</span>${pseg('len', Object.entries(PLAY_LEN).map(([k, v]) => [k, v[0]]), ps.len)}</div>`;

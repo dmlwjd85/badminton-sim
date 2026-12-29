@@ -63,7 +63,7 @@ let running = null;
 export const matchRunning = () => !!running;
 /** opts.league: { label, onEnd(M), doneNote } */
 window.runSimMatch = async (opts = {}) => {
-  if (running) return;
+  if (running || window.__play) return; // 직접 뛰는 중이면 겹쳐 열지 않아요
   if (window.playerState.isGuest) { window.customAlert('둘러보기는 경기를 돌릴 수 없어요. 내 이름으로 들어와 주세요.'); return; }
   if (countSimTeam('A') < 1 || countSimTeam('B') < 1) { window.customAlert(window.playerState.isGM ? '두 팀에 각각 한 명 이상 넣어 주세요. 분류표에서 옮기거나 팀 짜기를 쓰면 돼요.' : '아직 팀이 정해지지 않았어요. 감독님이 나눠 주면 경기를 볼 수 있어요.'); return; }
   running = new Director(opts); running.start();
@@ -139,7 +139,7 @@ class Director {
   }
 
   async showGame(rec) {
-    const c = this.court; const M = this.M; this.label = rec.label; c.timeScale = this.mode === 'fast' ? 0.25 : 1; c.setRosters(rec.pa, rec.pb); c.flip = rec.gi === 1; c.zones = null; c.start(); this.board(); this.live();
+    const c = this.court; const M = this.M; this.label = rec.label; c.timeScale = this.mode === 'fast' ? 0.25 : 1; c.setRosters(rec.pa, rec.pb); c.flip = rec.gi === 1; c.zones = null; c.start(); c.greet(); this.board(); this.live();
     this.md.feed({ icon: '▶', cls: 'info', text: `${rec.label} — ${rec.pa.map((p) => p.name).join('·')} 대 ${rec.pb.map((p) => p.name).join('·')}`, note: this.fresh(rec.rubber.mixed ? 'mixed' : rec.rubber.kind === 'D' ? 'serve_short_d' : 'serve_long_s') });
     c.showFx(rec.label, '#fde047', `${rec.pa.map((p) => p.name).join('·')} 대 ${rec.pb.map((p) => p.name).join('·')}`, true); this.md.caption(`${rec.label} 시작! ${this.kits[M.st.serving].short} 서브부터 해요.`, 'big');
     await this.wait(1700);
