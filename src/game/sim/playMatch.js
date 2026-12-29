@@ -1,5 +1,5 @@
 /**
- * 직접 뛰기: 조이스틱과 단추 세 개로 하는 배드민턴 경기
+ * 플레이 모드(직접 뛰기): 조이스틱과 단추 세 개로 하는 배드민턴 경기
  *
  * - 엔진(engine/liveRally.js)을 화면 장면마다 돌리고, 화면(playCourt.js)은 그 순간을 그려요.
  * - 단추: 세게(스매시·킬·푸시·드라이브) / 멀리(클리어·로브) / 짧게(드롭·헤어핀·블록). 셔틀 높이와 자리에 따라 실제 샷 이름으로 바뀌어요
@@ -85,7 +85,7 @@ class PlayDirector {
 
   intro() {
     const E = this.E; const kit = this.kits[this.side]; const L = LEVELS[this.set.level]?.label; const us = this.side === 'A' ? E.o.a : E.o.b; const ev = E.dbl ? (E.o.mixed ? '혼합복식' : '복식') : '단식';
-    this.md.overlay(`<div class="pl-in pl-two"><div><p class="md-rep-res">직접 뛰기 · ${e(ev)} · ${e(L)}</p><canvas class="pl-stage" id="plStage"></canvas><h4>${e(this.who.name)} 선수로 ${E.target}점 경기</h4><h5 class="md-h">오늘의 미션</h5>${missionList(this.missions)}</div>
+    this.md.overlay(`<div class="pl-in pl-two"><div><p class="md-rep-res">플레이 모드 · ${e(ev)} · ${e(L)}</p><canvas class="pl-stage" id="plStage"></canvas><h4>${e(this.who.name)} 선수로 ${E.target}점 경기</h4><h5 class="md-h">오늘의 미션</h5>${missionList(this.missions)}</div>
 <div><h5 class="md-h">조작</h5>${howTo({ touch: isTouch(), stick: this.set.level === 'hard' ? '셔틀 쪽으로 직접 달려요. 칠 때는 겨누기' : '더 빨리 뛰기. 칠 때 밀면 그쪽으로 겨눠요', rows: [{ k: '멀리', d: '클리어·로브. 상대를 맨 뒤로 보내요' }, { k: '세게', d: '스매시·네트 킬. 높이 떴을 때!' }, { k: '짧게', d: '드롭·헤어핀. 네트 앞에 살짝' }], keys: [['방향키', '움직이기 · 겨누기'], ['X', '세게 (스매시·킬)'], ['Z', '멀리 (클리어·로브)'], ['C', '짧게 (드롭·헤어핀)'], ['Esc', '잠깐 멈춤']] })}
 <div class="pl-cue"><canvas id="plCue" width="220" height="96"></canvas><p><b>누르는 때</b> 줄어드는 동그라미가 발밑 동그라미와 <b>겹칠 때</b> 누르면 완벽한 샷!</p></div>
 <div class="pl-btns is-two"><button type="button" class="md-btn md-btn-main" data-act="go">경기 시작</button><button type="button" class="md-btn" data-act="close">돌아가기</button></div></div></div>`, 'is-play-in');
