@@ -158,16 +158,22 @@ class Director {
     await this.wait(560); c.zones = null; this.notes = [];
     for (let i = 0; i < r.shots.length; i++) {
       await this.gate(); if (this.mode === 'fast') c.timeScale = 0.2;
-      const sh = r.shots[i]; const nx = r.shots[i + 1]; if (nx) { const o = nx.side === 'A' ? 'B' : 'A'; c.aim({ id: nx.hitter.id, type: nx.type, bh: nx.stroke === 'bh', x: depthX(o, nx.d), y: nx.y, gap: 80 * c.timeScale }); }
+      const sh = r.shots[i]; const nx = r.shots[i + 1]; if (nx) { const o = nx.side === 'A' ? 'B' : 'A'; c.aim({ id: nx.hitter.id, type: nx.type, bh: nx.stroke === 'bh', x: depthX(o, nx.d), y: nx.y, gap: 80 * c.timeScale, ...this.flair(sh, nx, hls.filter((h) => h.at === i && !h.final).map((h) => h.key), rec.doubles) }); }
       await this.shot(sh, i === r.shots.length - 1, r.reason, finals.length > 0);
       for (const h of hls.filter((x) => !x.final && x.at === i)) await this.highlight(h, false);
     }
-    c.react(r.winner);
+    { const w = r.shots[r.shots.length - 1]; c.react(r.winner, { star: r.reason === 'winner' ? w.hitter.id : null, big: finals.some((h) => !h.blunder) }); }
     for (const h of finals.slice(0, quick ? 1 : 2)) await this.highlight(h, true);
     // 가끔 스매시 득점에도 만화 한 컷
     const last = r.shots[r.shots.length - 1]; const had = hls.some((h) => !h.blunder && pickBdMangaScene(h.key, 'M'));
     if (this.mode !== 'fast' && !quick && shouldBonusSmashCutIn({ reason: r.reason, lastType: last.type, alreadyManga: had, remaining: this.mangaLeft }) && Math.random() < BONUS_SMASH_P) await this.manga('smashBomb', last.hitter);
     void st;
+  }
+
+  /** 받는 장면의 멋: 멀면 몸을 날리고, 놀라운 수비는 등 뒤·다리 사이로, 좋은 헤어핀은 돌려서 */
+  flair(sh, nx, keys, doubles) {
+    const low = /lift|block|net|drive/.test(nx.type); const far = sh.D >= (doubles ? 2.6 : 3.3); const front = nx.pos && Math.abs((nx.pos[nx.hitter.id]?.d ?? 3) - sh.d) > 1.6;
+    return { dive: low && (keys.includes('diveSave') || (far && nx.q < 0.6)) ? (front && sh.d < 2.4 ? 'front' : 'side') : null, trick: low && keys.includes('superReceive') && nx.stroke !== 'bh' && Math.random() < 0.4 ? (Math.random() < 0.5 ? 'legs' : 'behind') : null, spin: nx.type === 'net' && nx.q > 0.55, round: nx.type === 'smash' && nx.stroke === 'fh' && Math.random() < 0.18 };
   }
 
   async manga(key, player) { const id = pickBdMangaScene(key, player ? genderOf(player) : 'M'); if (!id || this.mangaLeft <= 0) return false; this.mangaLeft -= 1; await showMangaCutIn(id, { timeScale: 1 }); await this.gate(); return true; }

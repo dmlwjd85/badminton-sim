@@ -75,6 +75,9 @@ export class LiveCourt {
 
   canvas() { return document.getElementById(this.canvasId); }
 
+  /** 화면 시계(ms). 직접 뛰는 경기는 엔진 시계를 써요 */
+  clock() { return performance.now(); }
+
   resize() {
     const canvas = this.canvas();
     if (!canvas) return;
@@ -208,7 +211,7 @@ export class LiveCourt {
     if (bar && text) { bar.classList.remove('note-pop'); void bar.offsetWidth; bar.classList.add('note-pop'); }
   }
 
-  showFx(text, color, sub, long) { this.fx = { text, color, sub, t0: performance.now(), dur: Math.max(600, (long ? 2000 : 1300) * Math.max(0.45, this.timeScale)) }; }
+  showFx(text, color, sub, long) { this.fx = { text, color, sub, t0: this.clock(), dur: Math.max(600, (long ? 2000 : 1300) * Math.max(0.45, this.timeScale)) }; }
 
   /* ───── 시간 ───── */
   start() {
@@ -282,7 +285,7 @@ export class LiveCourt {
   }
 
   /** 셔틀이 떨어진 자리 (in: 초록 원, out: 빨강 X) */
-  mark(x, y, kind) { this.marks.push({ x, y, kind, t0: performance.now() }); }
+  mark(x, y, kind) { this.marks.push({ x, y, kind, t0: this.clock() }); }
 
   /* ───── 그리기 ───── */
   draw(now) {
