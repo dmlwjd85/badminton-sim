@@ -98,7 +98,7 @@ class PlayDirector {
   }
 
   /* ───── 조작 ───── */
-  down(k) { if (this.phase !== 'play' || this.md.paused || this.busy) return; const E = this.E; const r = E.press(k); if (r === 'noserve') { this.md.caption('서브는 "멀리"나 "짧게"로 넣어요.', 'warn'); sfx.play('no'); } else if (r === 'buffer') this.court.bubble(E.me.id, `${PLAIN[k]} 준비!`, 500); }
+  down(k) { if (this.phase !== 'play' || this.md.paused || this.busy) return; const E = this.E; const r = E.press(k); if (r === 'noserve') { this.md.caption('서브는 "멀리"나 "짧게"로 넣어요.', 'warn'); sfx.play('no'); } else if (r === 'out') this.court.bubble(E.me.id, '나가요! 그냥 둬요', 900); else if (r === 'buffer') this.court.bubble(E.me.id, `${PLAIN[k]} 준비!`, 500); }
 
   /** 단추에 지금 나갈 샷 이름 */
   face() {
