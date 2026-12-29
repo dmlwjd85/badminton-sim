@@ -20,7 +20,7 @@ const FAST = new Set(['smash', 'kill', 'drive', 'push']);
 
 /** 난이도: scale 경기 빠르기, foe 상대 능력치, foeSp 상대 발, noise 상대 오차, react 상대가 알아채는 시간, smash 상대 스매시 세기, auto 셔틀 쪽으로 저절로 뛰어 주기, mag 닿게 끌어 주기, win 타이밍 여유, help 못 눌러도 약하게 넘겨 줌 */
 export const LEVELS = {
-  easy: { label: '쉬움', scale: 0.78, foe: 0.84, foeSp: 0.84, noise: 1.45, react: 0.36, smash: 0.72, atk: 0.55, auto: 1, mag: 0.85, win: 1.8, help: true },
+  easy: { label: '쉬움', scale: 0.78, foe: 0.92, foeSp: 0.92, noise: 1.2, react: 0.32, smash: 0.8, atk: 0.75, auto: 1, mag: 0.85, win: 1.8, help: true },
   normal: { label: '보통', scale: 0.9, foe: 0.93, foeSp: 0.93, noise: 1.15, react: 0.29, smash: 0.9, atk: 0.9, auto: 0.72, mag: 0.6, win: 1.3 },
   hard: { label: '어려움', scale: 1, foe: 0.99, foeSp: 0.98, noise: 1, react: 0.26, smash: 1, atk: 1.1, auto: 0, mag: 0.45, win: 1 },
 };
@@ -185,7 +185,7 @@ export class LiveRally {
     if (this.recv !== a.id) { this.cue = null; return; }
     if (!this.cue || this.t > this.cue.next) { const c = this.plan(a, { lead: 0.02 }); const o = this.cue; if (o && o.t > this.t + LEAD * 0.4 && c && !c.dive && o.path === P && !o.dive) { const g = hyp(o.x - a.x, o.y - a.y); const ok = o.t - this.t >= Math.max(0, g - reachOf(o.z)[1]) / this.speedOf(a) - 0.05; if (ok && c.v < o.v + 0.5) { o.next = this.t + 0.06; return; } } this.cue = c ? { ...c, press: c.t - LEAD, next: this.t + 0.06, path: P, out: P.out && P.outBy > 0.1 } : { x: P.land.x, y: P.land.y, z: 0.2, d: Math.abs(P.land.x - NET), t: P.t0 + P.T, press: P.t0 + P.T - LEAD, far: true, next: this.t + 0.06, path: P, out: P.out && P.outBy > 0.1, v: -9 }; }
     const B = this.me.buf; if (B && this.cue && !this.cue.far && this.cue.press - this.t <= 0.3) { this.me.buf = null; this.swing(B.btn, true); }
-    if (this.lv.help && this.cue && !this.cue.far && !this.cue.out && !this.cue.dive && this.t > this.cue.press + 0.05) this.helpSwing(a);
+    if (this.lv.help && this.cue && !this.cue.far && !this.cue.out && !this.cue.dive && this.t > this.cue.press + 0.12) this.helpSwing(a);
   }
 
   /** 쉬움: 단추를 놓쳤을 때 라켓만 갖다 대기 */
@@ -199,7 +199,8 @@ export class LiveRally {
     const a = this.ctl; if (!a || this.over) return null; this.me.idle = 0;
     if (this.phase === 'serve' && this.isMe(this.server)) { if (a.hit) return null; if (btn === 'power') return 'noserve'; const g = Math.abs(this.gauge() - 0.5) * 2; const q = g < 0.24 ? 0.98 : g < 0.6 ? 0.74 : 0.4; const type = btn === 'far' ? (this.dbl ? 'flick' : 'serveLong') : 'serveShort'; this.mine.serve++; const I = this.me.in; this.serve(type, q, I.m > 0.3 ? I.y : null); this.emit('timing', { id: a.id, k: g < 0.24 ? 'perfect' : g < 0.6 ? 'good' : 'off', serve: true }); return 'serve'; }
     if (this.phase === 'ready' && this.isMe(this.server)) return null;
-    if (this.phase !== 'rally' || a.hit || a.lock) return null; const P = this.path; if (P.to !== a.side) { this.me.buf = null; return null; }
+    if (this.phase === 'rally' && a.hit && a.hit.k === 'auto' && a.hit.at - this.t > 0.03) return this.takeOver(a, btn);
+    if (this.phase !== 'rally' || a.hit || a.lock) return null; const P = this.path; if (this.lv.help && this.cue && this.cue.out) return 'out'; if (P.to !== a.side) { this.me.buf = null; return null; }
     if (this.recv !== a.id) { const c = this.plan(a, { lead: 0.12, dive: false }); const m = this.mate(a); if (!c || c.late > 0.4 || (m && m.hit)) return null; this.recv = a.id; if (m) m.plan = null; this.cue = { ...c, press: c.t - LEAD, next: 0, path: P }; }
     return this.swing(btn, false);
   }
@@ -211,6 +212,9 @@ export class LiveRally {
     const k = buffered ? 'early' : Math.abs(err) <= 0.075 * w ? 'perfect' : Math.abs(err) <= 0.19 * w ? 'good' : err > 0 ? 'early' : 'late'; const type = shotOf(btn, c.z, c.d, P.type); const st = this.stroke(a, c); err = Math.abs(err);
     a.hit = { at: c.t, type, c, ...st, dive: c.dive, k, q: clamp(0.56 + (k === 'perfect' ? 0.34 : k === 'good' ? 0.18 : k === 'late' ? -0.06 : -0.08) - c.late * 0.24 - (c.dive ? 0.28 : 0) - (st.bh && c.z > 1.9 ? 0.14 : 0), 0.05, 1) }; this.cue = { ...this.cue, x: c.x, y: c.y, z: c.z, d: c.d, set: true }; this.swingAct(a); this.emit('timing', { id: a.id, k, type }); return type;
   }
+
+  /** 저절로 갖다 대려는 순간에라도 누르면 내 샷으로 */
+  takeOver(a, btn) { const h = a.hit; const type = shotOf(btn, h.c.z, h.c.d, this.path.type); a.hit = { ...h, type, k: 'late', q: clamp(0.54 - h.c.late * 0.24, 0.05, 1) }; this.swingAct(a); this.emit('timing', { id: a.id, k: 'late', type }); return type; }
 
   whiff(a) { this.act(a.id, { kind: 'pose', anim: 'bWhiff', pri: 3 }); a.lock = true; this.mine.whiff++; this.rally.whiff = a.id; this.emit('whiff', { id: a.id, side: a.side }); }
 
