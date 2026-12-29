@@ -63,7 +63,7 @@ let running = null;
 export const matchRunning = () => !!running;
 /** opts.league: { label, onEnd(M), doneNote } */
 window.runSimMatch = async (opts = {}) => {
-  if (running) return;
+  if (running || window.__play) return; // 직접 뛰는 중이면 겹쳐 열지 않아요
   if (window.playerState.isGuest) { window.customAlert('둘러보기는 경기를 돌릴 수 없어요. 내 이름으로 들어와 주세요.'); return; }
   if (countSimTeam('A') < 1 || countSimTeam('B') < 1) { window.customAlert(window.playerState.isGM ? '두 팀에 각각 한 명 이상 넣어 주세요. 분류표에서 옮기거나 팀 짜기를 쓰면 돼요.' : '아직 팀이 정해지지 않았어요. 감독님이 나눠 주면 경기를 볼 수 있어요.'); return; }
   running = new Director(opts); running.start();
@@ -139,7 +139,7 @@ class Director {
   }
 
   async showGame(rec) {
-    const c = this.court; const M = this.M; this.label = rec.label; c.timeScale = this.mode === 'fast' ? 0.25 : 1; c.setRosters(rec.pa, rec.pb); c.flip = rec.gi === 1; c.zones = null; c.start(); this.board(); this.live();
+    const c = this.court; const M = this.M; this.label = rec.label; c.timeScale = this.mode === 'fast' ? 0.25 : 1; c.setRosters(rec.pa, rec.pb); c.flip = rec.gi === 1; c.zones = null; c.start(); c.greet(); this.board(); this.live();
     this.md.feed({ icon: '▶', cls: 'info', text: `${rec.label} — ${rec.pa.map((p) => p.name).join('·')} 대 ${rec.pb.map((p) => p.name).join('·')}`, note: this.fresh(rec.rubber.mixed ? 'mixed' : rec.rubber.kind === 'D' ? 'serve_short_d' : 'serve_long_s') });
     c.showFx(rec.label, '#fde047', `${rec.pa.map((p) => p.name).join('·')} 대 ${rec.pb.map((p) => p.name).join('·')}`, true); this.md.caption(`${rec.label} 시작! ${this.kits[M.st.serving].short} 서브부터 해요.`, 'big');
     await this.wait(1700);
@@ -158,16 +158,22 @@ class Director {
     await this.wait(560); c.zones = null; this.notes = [];
     for (let i = 0; i < r.shots.length; i++) {
       await this.gate(); if (this.mode === 'fast') c.timeScale = 0.2;
-      const sh = r.shots[i]; const nx = r.shots[i + 1]; if (nx) { const o = nx.side === 'A' ? 'B' : 'A'; c.aim({ id: nx.hitter.id, type: nx.type, bh: nx.stroke === 'bh', x: depthX(o, nx.d), y: nx.y, gap: 80 * c.timeScale }); }
+      const sh = r.shots[i]; const nx = r.shots[i + 1]; if (nx) { const o = nx.side === 'A' ? 'B' : 'A'; c.aim({ id: nx.hitter.id, type: nx.type, bh: nx.stroke === 'bh', x: depthX(o, nx.d), y: nx.y, gap: 80 * c.timeScale, ...this.flair(sh, nx, hls.filter((h) => h.at === i && !h.final).map((h) => h.key), rec.doubles) }); }
       await this.shot(sh, i === r.shots.length - 1, r.reason, finals.length > 0);
       for (const h of hls.filter((x) => !x.final && x.at === i)) await this.highlight(h, false);
     }
-    c.react(r.winner);
+    { const w = r.shots[r.shots.length - 1]; c.react(r.winner, { star: r.reason === 'winner' ? w.hitter.id : null, big: finals.some((h) => !h.blunder) }); }
     for (const h of finals.slice(0, quick ? 1 : 2)) await this.highlight(h, true);
     // 가끔 스매시 득점에도 만화 한 컷
     const last = r.shots[r.shots.length - 1]; const had = hls.some((h) => !h.blunder && pickBdMangaScene(h.key, 'M'));
     if (this.mode !== 'fast' && !quick && shouldBonusSmashCutIn({ reason: r.reason, lastType: last.type, alreadyManga: had, remaining: this.mangaLeft }) && Math.random() < BONUS_SMASH_P) await this.manga('smashBomb', last.hitter);
     void st;
+  }
+
+  /** 받는 장면의 멋: 멀면 몸을 날리고, 놀라운 수비는 등 뒤·다리 사이로, 좋은 헤어핀은 돌려서 */
+  flair(sh, nx, keys, doubles) {
+    const low = /lift|block|net|drive/.test(nx.type); const far = sh.D >= (doubles ? 2.6 : 3.3); const front = nx.pos && Math.abs((nx.pos[nx.hitter.id]?.d ?? 3) - sh.d) > 1.6;
+    return { dive: low && (keys.includes('diveSave') || (far && nx.q < 0.6)) ? (front && sh.d < 2.4 ? 'front' : 'side') : null, trick: low && keys.includes('superReceive') && nx.stroke !== 'bh' && Math.random() < 0.4 ? (Math.random() < 0.5 ? 'legs' : 'behind') : null, spin: nx.type === 'net' && nx.q > 0.55, round: nx.type === 'smash' && nx.stroke === 'fh' && Math.random() < 0.18 };
   }
 
   async manga(key, player) { const id = pickBdMangaScene(key, player ? genderOf(player) : 'M'); if (!id || this.mangaLeft <= 0) return false; this.mangaLeft -= 1; await showMangaCutIn(id, { timeScale: 1 }); await this.gate(); return true; }
